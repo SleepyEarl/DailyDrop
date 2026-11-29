@@ -1,0 +1,74 @@
+openapi: 3.0.3
+info:
+  title: DailyDrop API
+  version: 1.0.0
+  description: REST API for DailyDrop e-commerce with Maya sandbox checkout, webhooks, and grounded AI discovery.
+servers:
+  - url: http://localhost:4000/api/v1
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+paths:
+  /health:
+    get:
+      summary: Health check
+      responses:
+        "200":
+          description: Service healthy
+  /auth/register:
+    post:
+      summary: Register customer
+      responses:
+        "201":
+          description: Created
+  /auth/login:
+    post:
+      summary: Sign in
+      responses:
+        "200":
+          description: Authenticated
+  /products:
+    get:
+      summary: List active products
+      responses:
+        "200":
+          description: Product list
+  /cart:
+    get:
+      summary: Get current user cart
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Cart summary
+  /checkout:
+    post:
+      summary: Create order and payment checkout session
+      security:
+        - bearerAuth: []
+      responses:
+        "201":
+          description: Order created
+  /webhooks/maya:
+    post:
+      summary: Receive signed Maya webhook event
+      responses:
+        "200":
+          description: Event processed
+  /ai/discover:
+    post:
+      summary: Grounded AI product discovery assistant
+      responses:
+        "200":
+          description: Validated recommendations
+  /admin/dashboard:
+    get:
+      summary: Admin operational summary
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Dashboard metrics

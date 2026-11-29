@@ -1,0 +1,8 @@
+{
+  "name": "DailyDrop Local",
+  "values": [
+    { "key": "baseUrl", "value": "http://localhost:4000/api/v1", "enabled": true },
+    { "key": "token", "value": "", "enabled": true },
+    { "key": "adminToken", "value": "", "enabled": true }
+  ]
+}
