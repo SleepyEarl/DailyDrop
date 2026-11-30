@@ -108,8 +108,14 @@ class AiDiscoveryService {
         summary: String(parsed.summary || 'Grounded product recommendations').slice(0, 240),
         recommendations: validated.length > 0 ? validated : fallbackItems,
       };
-    } catch (_err) {
-      return {
+    } catch (err) {
+  console.error('Gemini AI Error:', {
+    message: err.message,
+    status: err.status,
+    code: err.code,
+  });
+
+  return {
         aiAssisted: false,
         fallback: true,
         summary: 'AI assistant is temporarily unavailable; showing catalog matches instead.',
