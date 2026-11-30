@@ -32,6 +32,7 @@ const allowedOrigins = [
   'https://daily-drop-jet.vercel.app',
   'http://localhost:5173',
   'http://localhost:5174',
+  'http://localhost:5176',
   'http://localhost:3000',
 ]
   .filter(Boolean)
@@ -58,15 +59,7 @@ app.use(
 
 app.use(attachRequestId);
 app.use(helmet());
-app.use(
-  cors({
-    origin: (origin, cb) => {
-      if (!origin || allowedOrigins.includes(origin)) return cb(null, true);
-      return cb(new Error('Not allowed by CORS'));
-    },
-    credentials: true,
-  })
-);
+
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiDoc));
 
