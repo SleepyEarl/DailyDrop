@@ -44,24 +44,33 @@ app.use(
 
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(openApiDoc));
 
+
 app.post(
   '/api/v1/webhooks/maya',
   express.raw({ type: 'application/json' }),
   async (req, res, next) => {
     try {
       const rawBody = req.body ? req.body.toString('utf8') : '';
-      const sig =
-        req.headers['x-maya-signature'] ||
-        req.headers['paymongo-signature'] ||
-        req.headers['x-signature'] ||
-        '';
-      const result = await processMayaWebhook(rawBody, sig);
+
+      const signature =
+        req.headers['x-maya-webhook-signature'] || '';
+
+      const timestamp =
+        req.headers['x-maya-webhook-timestamp'] || '';
+
+      const result = await processMayaWebhook(
+        rawBody,
+        signature,
+        timestamp
+      );
+
       return ok(res, result);
     } catch (err) {
       return next(err);
     }
   }
 );
+
 
 app.use(express.json({ limit: '1mb' }));
 

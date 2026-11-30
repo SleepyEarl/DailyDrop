@@ -1,4 +1,4 @@
-    const db = require('../config/db');
+﻿    const db = require('../config/db');
 const PaymentProviderFactory = require('../patterns/PaymentProviderFactory');
 const { AppError } = require('../utils/errors');
 
