@@ -62,7 +62,7 @@ class AiDiscoveryService {
 
       for (let attempt = 1; attempt <= 3; attempt++) {
         const controller = new AbortController();
-        const timeout = setTimeout(() => controller.abort(), 8000);
+        const timeout = setTimeout(() => controller.abort(), 30000);
 
         try {
           response = await this.ai.models.generateContent({
