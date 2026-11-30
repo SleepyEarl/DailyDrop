@@ -20,6 +20,8 @@ const orderRoutes = require('./routes/orderRoutes');
 const adminRoutes = require('./routes/adminRoutes');
 
 const app = express();
+app.set('trust proxy', 1);
+
 const aiProxy = new AiDiscoveryProxy(new AiDiscoveryService());
 const openApiDoc = YAML.load(path.join(__dirname, '..', 'openapi.yaml'));
 
