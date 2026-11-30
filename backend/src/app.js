@@ -25,13 +25,36 @@ app.set('trust proxy', 1);
 const aiProxy = new AiDiscoveryProxy(new AiDiscoveryService());
 const openApiDoc = YAML.load(path.join(__dirname, '..', 'openapi.yaml'));
 
+
 const allowedOrigins = [
   env.frontendUrl,
   process.env.FRONTEND_URL,
+  'https://daily-drop-jet.vercel.app',
   'http://localhost:5173',
   'http://localhost:5174',
   'http://localhost:3000',
-].filter(Boolean);;
+]
+  .filter(Boolean)
+  .map((url) => url.trim().replace(/\/+$/, '').toLowerCase());
+
+app.use(
+  cors({
+    origin: (origin, cb) => {
+      const normalizedOrigin = origin
+        ? origin.trim().replace(/\/+$/, '').toLowerCase()
+        : null;
+
+      if (!normalizedOrigin || allowedOrigins.includes(normalizedOrigin)) {
+        return cb(null, true);
+      }
+
+      console.warn('Blocked CORS origin:', origin);
+      return cb(new Error('Not allowed by CORS'));
+    },
+    credentials: true,
+  })
+);
+
 
 app.use(attachRequestId);
 app.use(helmet());
