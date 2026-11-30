@@ -1,6 +1,16 @@
-const app = require('./app');
-const env = require('./config/env');
+const allowedOrigins = [
+  'http://localhost:5173',
+  process.env.FRONTEND_URL,
+].filter(Boolean);
 
-app.listen(env.port, () => {
-  console.log(`DailyDrop API running on http://localhost:${env.port}`);
-});
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error('Not allowed by CORS'));
+    },
+    credentials: true,
+  })
+);
