@@ -55,73 +55,81 @@ class AiDiscoveryService {
       )}`,
     ].join('\n');
 
-    try {
+    
+    let response;
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 8000);
 
-      const response = await this.ai.models.generateContent({
-        model: env.geminiModel,
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          maxOutputTokens: 500,
-          abortSignal: controller.signal,
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              summary: { type: 'STRING' },
-              picks: {
-                type: 'ARRAY',
-                items: {
-                  type: 'OBJECT',
-                  properties: {
-                    productId: { type: 'STRING' },
-                    reason: { type: 'STRING' },
+      try {
+        response = await this.ai.models.generateContent({
+          model: env.geminiModel,
+          contents: prompt,
+          config: {
+            responseMimeType: 'application/json',
+            maxOutputTokens: 500,
+            abortSignal: controller.signal,
+            responseSchema: {
+              type: 'OBJECT',
+              properties: {
+                summary: { type: 'STRING' },
+                picks: {
+                  type: 'ARRAY',
+                  items: {
+                    type: 'OBJECT',
+                    properties: {
+                      productId: { type: 'STRING' },
+                      reason: { type: 'STRING' },
+                    },
+                    required: ['productId', 'reason'],
                   },
-                  required: ['productId', 'reason'],
                 },
               },
+              required: ['summary', 'picks'],
             },
-            required: ['summary', 'picks'],
           },
-        },
-      });
-
-      clearTimeout(timeout);
-
-      const parsed = JSON.parse(response.text || '{}');
-      const validated = (Array.isArray(parsed.picks) ? parsed.picks : [])
-        .filter((pick) => pick && candidateMap.has(String(pick.productId)))
-        .slice(0, 5)
-        .map((pick) => {
-          const dbProduct = candidateMap.get(String(pick.productId));
-          return {
-            productId: dbProduct.id,
-            reason: String(pick.reason || 'Recommended match').slice(0, 220),
-            product: dbProduct,
-          };
         });
 
-      return {
-        aiAssisted: true,
-        fallback: false,
-        summary: String(parsed.summary || 'Grounded product recommendations').slice(0, 240),
-        recommendations: validated.length > 0 ? validated : fallbackItems,
-      };
-    } catch (err) {
-  console.error('Gemini AI Error:', {
-    message: err.message,
-    status: err.status,
-    code: err.code,
-  });
+        break;
+      } catch (err) {
+        const isTemporary =
+          err.status === 503 ||
+          err.message?.includes('"UNAVAILABLE"') ||
+          err.message?.includes('high demand');
 
-  return {
-        aiAssisted: false,
-        fallback: true,
-        summary: 'AI assistant is temporarily unavailable; showing catalog matches instead.',
-        recommendations: fallbackItems,
-      };
+        if (!isTemporary || attempt === 3) {
+          throw err;
+        }
+
+        console.log(`Gemini temporarily unavailable. Retry ${attempt}/3...`);
+        await new Promise((resolve) =>
+          setTimeout(resolve, attempt * 1500)
+        );
+      } finally {
+        clearTimeout(timeout);
+      }
     }
+
+    const parsed = JSON.parse(response.text || '{}');
+    const validated = (Array.isArray(parsed.picks) ? parsed.picks : [])
+      .filter((pick) => pick && candidateMap.has(String(pick.productId)))
+      .slice(0, 5)
+      .map((pick) => {
+        const dbProduct = candidateMap.get(String(pick.productId));
+        return {
+          productId: dbProduct.id,
+          reason: String(pick.reason || 'Recommended match').slice(0, 220),
+          product: dbProduct,
+        };
+      });
+
+    return {
+      aiAssisted: true,
+      fallback: false,
+      summary: String(parsed.summary || 'Grounded product recommendations').slice(0, 240),
+      recommendations: validated.length > 0 ? validated : fallbackItems,
+    };
   }
 }
 
