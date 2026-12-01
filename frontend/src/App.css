@@ -1877,3 +1877,105 @@ button.ai-btn:hover:not(:disabled) {
     width: 100%;
   }
 }
+
+.dd-admin-order-list {
+  display: grid;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.dd-admin-order-item {
+  align-items: flex-start;
+  gap: 18px;
+  padding: 17px;
+}
+
+.dd-admin-order-item .dd-order-content {
+  flex: 1 1 360px;
+}
+
+.dd-admin-order-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 9px;
+  align-self: center;
+}
+
+.dd-admin-order-actions button {
+  min-width: 105px;
+}
+
+.dd-admin-orders-empty {
+  margin: 0;
+  padding: 18px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
+@media (max-width: 600px) {
+  .dd-admin-order-item {
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .dd-admin-order-item .dd-order-content,
+  .dd-admin-order-actions {
+    width: 100%;
+  }
+
+  .dd-admin-order-actions {
+    justify-content: flex-start;
+  }
+}
+
+.dd-install-card {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 45;
+  display: grid;
+  gap: 12px;
+  width: min(360px, calc(100vw - 32px));
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.4);
+}
+
+.dd-install-copy strong {
+  display: block;
+  font-size: 0.98rem;
+}
+
+.dd-install-copy p {
+  margin: 5px 0 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.dd-install-copy .dd-install-error {
+  color: #ff8f83;
+}
+
+.dd-install-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dd-install-actions button {
+  flex: 1 1 auto;
+}
+
+@media (max-width: 480px) {
+  .dd-install-card {
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(12px, env(safe-area-inset-bottom));
+    width: calc(100vw - 24px);
+  }
+}

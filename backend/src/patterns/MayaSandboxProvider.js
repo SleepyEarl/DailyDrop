@@ -165,27 +165,43 @@ class MayaSandboxProvider extends PaymentProvider {
     }
 
     const encodedAuth = Buffer.from(`${env.mayaSecretKey}:`).toString('base64');
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 15000);
 
-    const res = await fetch(
-      `${this.baseUrl}/payments/v1/payments/${encodeURIComponent(gatewayRef)}`,
-      {
-        headers: {
-          Authorization: `Basic ${encodedAuth}`,
-        },
+    try {
+      const res = await fetch(
+        `${this.baseUrl}/payments/v1/payments/${encodeURIComponent(gatewayRef)}`,
+        {
+          headers: {
+            Authorization: `Basic ${encodedAuth}`,
+          },
+          signal: controller.signal,
+        }
+      );
+
+      if (!res.ok) {
+        throw new AppError(502, 'GATEWAY_LOOKUP_FAILED', 'Could not verify payment with Maya');
       }
-    );
 
-    if (!res.ok) {
-      throw new AppError(502, 'GATEWAY_LOOKUP_FAILED', 'Could not verify payment with Maya');
+      const json = await res.json();
+
+      return {
+        status: json.paymentStatus || json.status,
+        amount: json.totalAmount?.value ?? json.amount?.value ?? null,
+        currency: json.totalAmount?.currency ?? json.amount?.currency ?? 'PHP',
+      };
+    } catch (err) {
+      if (controller.signal.aborted) {
+        throw new AppError(
+          504,
+          'GATEWAY_LOOKUP_TIMEOUT',
+          'Maya payment status check timed out. Please try again.'
+        );
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeout);
     }
-
-    const json = await res.json();
-
-    return {
-      status: json.paymentStatus || json.status,
-      amount: json.totalAmount?.value ?? json.amount?.value ?? null,
-      currency: json.totalAmount?.currency ?? json.amount?.currency ?? 'PHP',
-    };
   }
 }
 

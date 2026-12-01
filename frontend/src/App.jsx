@@ -7,6 +7,7 @@ import AiFinderPanel from './components/AiFinderPanel';
 import CartCheckoutPanel from './components/CartCheckoutPanel';
 import AdminPanel from './components/AdminPanel';
 import CheckoutReceipt from './components/CheckoutReceipt';
+import InstallAppPrompt from './components/InstallAppPrompt';
 
 const FALLBACK_IMAGE = 'https://placehold.co/600x400/191e2c/f5f7fb?text=DailyDrop';
 
@@ -585,6 +586,7 @@ async function handleQuickAdd(product) {
       )}
 
       {toast && <div className="dd-toast">{toast}</div>}
+      <InstallAppPrompt />
     </div>
   );
 }

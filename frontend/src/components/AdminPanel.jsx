@@ -38,6 +38,7 @@ export default function AdminPanel({ products, onRefreshCatalog }) {
   const [stats, setStats] = useState(null);
   const [adminOrders, setAdminOrders] = useState([]);
   const [message, setMessage] = useState('');
+  const [reconcilingId, setReconcilingId] = useState(null);
 
   async function loadAdmin() {
     if (!token || user?.role !== 'admin') return;
@@ -127,12 +128,29 @@ export default function AdminPanel({ products, onRefreshCatalog }) {
   }
 
   async function handleReconcile(orderId) {
+    setReconcilingId(orderId);
+    setMessage('Checking payment status with Maya…');
+
     try {
-      await apiRequest(`/admin/orders/${orderId}/reconcile`, { method: 'POST', token });
-      setMessage('Reconciliation check complete.');
+      const response = await apiRequest(`/admin/orders/${orderId}/reconcile`, {
+        method: 'POST',
+        token,
+      });
+      const status = response.data?.status;
+
+      if (status === 'paid') {
+        setMessage('Payment verified. Order marked as paid.');
+      } else if (status === 'flagged_mismatch') {
+        setMessage('Payment details do not match. This order needs review.');
+      } else {
+        setMessage('Maya has not confirmed payment yet. The order remains pending.');
+      }
+
       await loadAdmin();
     } catch (err) {
       setMessage(`${err.code}: ${err.message}`);
+    } finally {
+      setReconcilingId(null);
     }
   }
 
@@ -178,55 +196,75 @@ export default function AdminPanel({ products, onRefreshCatalog }) {
       ))}
 
       <h3 style={{ marginTop: 16 }}>Orders & Lifecycle</h3>
-      {adminOrders.map((o) => (
-        <div className="dd-order-item" key={o.id}>
-          <div className="dd-order-content">
-            <strong className="dd-order-title">
-              {o.items?.length === 1
-                ? o.items[0].product_name
-                : `${o.items?.length || 0} products`}
-            </strong>
-            <div className="dd-order-reference">
-              Order #{String(o.id).slice(0, 8).toUpperCase()}
-            </div>
-            <div className="dd-order-status">
-              {String(o.status)
-                .replace(/_/g, ' ')
-                .replace(/\b\w/g, (letter) => letter.toUpperCase())}
-            </div>
-            {o.items?.length > 0 && (
-              <div className="dd-order-products">
-                {o.items.map((item, index) => (
-                  <div
-                    className="dd-order-product"
-                    key={`${o.id}-${item.product_name}-${index}`}
-                  >
-                    <span>
-                      {item.product_name} × {item.quantity}
-                    </span>
-                    <strong>₱{Number(item.line_total).toFixed(2)}</strong>
+      {adminOrders.length === 0 ? (
+        <p className="dd-admin-orders-empty">No orders yet.</p>
+      ) : (
+        <div className="dd-admin-order-list">
+          {adminOrders.map((o) => (
+            <div className="dd-order-item dd-admin-order-item" key={o.id}>
+              <div className="dd-order-content">
+                <strong className="dd-order-title">
+                  {o.items?.length === 1
+                    ? o.items[0].product_name
+                    : `${o.items?.length || 0} products`}
+                </strong>
+                <div className="dd-order-reference">
+                  Order #{String(o.id).slice(0, 8).toUpperCase()}
+                </div>
+                <div className="dd-order-status">
+                  {String(o.status)
+                    .replace(/_/g, ' ')
+                    .replace(/\b\w/g, (letter) => letter.toUpperCase())}
+                </div>
+                {o.items?.length > 0 && (
+                  <div className="dd-order-products">
+                    {o.items.map((item, index) => (
+                      <div
+                        className="dd-order-product"
+                        key={`${o.id}-${item.product_name}-${index}`}
+                      >
+                        <span>
+                          {item.product_name} × {item.quantity}
+                        </span>
+                        <strong>₱{Number(item.line_total).toFixed(2)}</strong>
+                      </div>
+                    ))}
                   </div>
-                ))}
+                )}
+                <p className="dd-cart-item-meta">
+                  Total: ₱{Number(o.total_amount).toFixed(2)}
+                </p>
               </div>
-            )}
-            <p className="dd-cart-item-meta">
-              Total: ₱{Number(o.total_amount).toFixed(2)}
-            </p>
-          </div>
-          {o.status === 'pending_payment' && (
-            <button onClick={() => handleReconcile(o.id)}>Reconcile</button>
-          )}
-          {o.status === 'paid' && (
-            <button onClick={() => handleStatusChange(o.id, 'processing')}>Process</button>
-          )}
-          {o.status === 'processing' && (
-            <button onClick={() => handleStatusChange(o.id, 'shipped')}>Ship</button>
-          )}
-          {o.status === 'shipped' && (
-            <button onClick={() => handleStatusChange(o.id, 'delivered')}>Deliver</button>
-          )}
+              <div className="dd-admin-order-actions">
+                {o.status === 'pending_payment' && (
+                  <button
+                    type="button"
+                    disabled={Boolean(reconcilingId)}
+                    onClick={() => handleReconcile(o.id)}
+                  >
+                    {reconcilingId === o.id ? 'Checking Maya…' : 'Reconcile'}
+                  </button>
+                )}
+                {o.status === 'paid' && (
+                  <button type="button" onClick={() => handleStatusChange(o.id, 'processing')}>
+                    Process
+                  </button>
+                )}
+                {o.status === 'processing' && (
+                  <button type="button" onClick={() => handleStatusChange(o.id, 'shipped')}>
+                    Ship
+                  </button>
+                )}
+                {o.status === 'shipped' && (
+                  <button type="button" onClick={() => handleStatusChange(o.id, 'delivered')}>
+                    Deliver
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
-      ))}
+      )}
     </section>
   );
 }
