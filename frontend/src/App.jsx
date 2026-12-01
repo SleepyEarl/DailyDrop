@@ -6,6 +6,7 @@ import { useStore } from './context/useStore';
 import AiFinderPanel from './components/AiFinderPanel';
 import CartCheckoutPanel from './components/CartCheckoutPanel';
 import AdminPanel from './components/AdminPanel';
+import CheckoutReceipt from './components/CheckoutReceipt';
 
 const FALLBACK_IMAGE = 'https://placehold.co/600x400/191e2c/f5f7fb?text=DailyDrop';
 
@@ -217,18 +218,28 @@ async function handleQuickAdd(product) {
 
       {/* Main Shop Content */}
       <main className="dd-main">
-        {/* Maya Checkout Return Banner */}
-        {checkoutOutcome && (
+        {checkoutOutcome === 'success' ? (
+          <CheckoutReceipt
+            orderId={new URLSearchParams(window.location.search).get('orderId')}
+            onViewOrders={() => setDrawer('cart')}
+            onContinueShopping={() => {
+              window.history.replaceState({}, '', '/');
+              setCheckoutOutcome(null);
+            }}
+            onSignIn={() => {
+              setAuthError('');
+              setIsRegisterMode(false);
+              setDrawer('auth');
+            }}
+          />
+        ) : checkoutOutcome ? (
           <div
             style={{
               padding: '16px 20px',
               borderRadius: 12,
               marginBottom: 20,
               border: '1px solid var(--border)',
-              background:
-                checkoutOutcome === 'success'
-                  ? 'rgba(34, 197, 94, 0.14)'
-                  : 'rgba(239, 68, 68, 0.14)',
+              background: 'rgba(239, 68, 68, 0.14)',
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
@@ -238,8 +249,6 @@ async function handleQuickAdd(product) {
           >
             <div>
               <strong>
-                {checkoutOutcome === 'success' &&
-                  'Payment Completed! Your DailyDrop order is being confirmed.'}
                 {checkoutOutcome === 'failed' &&
                   'Payment Failed. Your items remain reserved for a short window.'}
                 {checkoutOutcome === 'cancelled' &&
@@ -262,7 +271,7 @@ async function handleQuickAdd(product) {
               </button>
             </div>
           </div>
-        )}
+        ) : null}
 
         {/* Hero Drop Banner */}
         <section className="dd-hero">

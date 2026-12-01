@@ -257,9 +257,39 @@ export default function CartCheckoutPanel() {
           <div className="dd-order-list">
             {orders.map((ord) => (
               <div className="dd-order-item" key={ord.id}>
-                <div>
-                  <strong>Order #{ord.id.slice(0, 8)}</strong>
-                  <div className="dd-order-status">{ord.status}</div>
+                <div className="dd-order-content">
+                  <strong className="dd-order-title">
+                    {ord.items?.length === 1
+                      ? ord.items[0].product_name
+                      : `${ord.items?.length || 0} products`}
+                  </strong>
+                  <div className="dd-order-reference">
+                    Receipt #{String(ord.id).slice(0, 8).toUpperCase()}
+                  </div>
+                  <div className="dd-order-status">
+                    {String(ord.status)
+                      .replace(/_/g, " ")
+                      .replace(/\b\w/g, (letter) => letter.toUpperCase())}
+                  </div>
+
+                  {ord.items?.length > 0 && (
+                    <div className="dd-order-products">
+                      {ord.items.map((item, index) => (
+                        <div
+                          className="dd-order-product"
+                          key={`${ord.id}-${item.product_name}-${index}`}
+                        >
+                          <span>
+                            {item.product_name} × {item.quantity}
+                          </span>
+                          <strong>
+                            ₱{Number(item.line_total).toFixed(2)}
+                          </strong>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
                   <p className="dd-cart-item-meta">
                     Total: ₱{Number(ord.total_amount).toFixed(2)}
                   </p>

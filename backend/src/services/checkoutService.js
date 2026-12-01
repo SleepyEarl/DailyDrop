@@ -196,10 +196,12 @@ async function createCheckoutOrder(userId, userEmail, idempotencyKey, rawBody) {
 
     // Façade over payment provider creation
     const provider = PaymentProviderFactory.create(order.gateway_provider);
+    const successUrl = new URL('/checkout/success', env.frontendUrl);
+    successUrl.searchParams.set('orderId', order.id);
     const session = await provider.createCheckoutSession(
       { ...order, customer_email: userEmail },
       {
-        successUrl: `${env.frontendUrl}/checkout/success`,
+        successUrl: successUrl.toString(),
         failureUrl: `${env.frontendUrl}/checkout/failed`,
         cancelUrl: `${env.frontendUrl}/checkout/cancelled`,
       }

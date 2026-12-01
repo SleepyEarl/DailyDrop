@@ -21,11 +21,24 @@ async function checkout(req, res, next) {
 async function listMyOrders(req, res, next) {
   try {
     const { rows } = await db.query(
-      `SELECT id, status, currency, subtotal, bundle_discount, coupon_code, coupon_discount,
-              shipping_fee, total_amount, gateway_ref, created_at
-       FROM orders
-       WHERE user_id = $1
-       ORDER BY created_at DESC`,
+      `SELECT o.id, o.status, o.currency, o.subtotal, o.bundle_discount, o.coupon_code,
+              o.coupon_discount, o.shipping_fee, o.total_amount, o.gateway_ref, o.created_at,
+              COALESCE(
+                (
+                  SELECT json_agg(json_build_object(
+                    'product_name', oi.product_name,
+                    'quantity', oi.quantity,
+                    'unit_price', oi.unit_price,
+                    'line_total', oi.line_total
+                  ) ORDER BY oi.product_name)
+                  FROM order_items oi
+                  WHERE oi.order_id = o.id
+                ),
+                '[]'::json
+              ) AS items
+       FROM orders o
+       WHERE o.user_id = $1
+       ORDER BY o.created_at DESC`,
       [req.user.sub]
     );
     return ok(res, rows);

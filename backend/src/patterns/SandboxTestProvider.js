@@ -10,9 +10,13 @@ class SandboxTestProvider extends PaymentProvider {
 
   async createCheckoutSession(order, { successUrl }) {
     const gatewayRef = `test_ref_${order.id}`;
+    const checkoutUrl = new URL(successUrl);
+    checkoutUrl.searchParams.set('orderId', order.id);
+    checkoutUrl.searchParams.set('ref', gatewayRef);
+
     return {
       gatewayRef,
-      checkoutUrl: `${successUrl}?orderId=${order.id}&ref=${gatewayRef}`,
+      checkoutUrl: checkoutUrl.toString(),
     };
   }
 
