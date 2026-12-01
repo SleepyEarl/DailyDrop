@@ -2,6 +2,29 @@ import { useEffect, useState } from 'react';
 import { apiRequest } from '../api/client';
 import { useStore } from '../context/useStore';
 
+const productImageFiles = {
+  'Magnetic Cable Dock': 'magnetic-cable-dock.jpg',
+  'Drop 02 Thermal Tumbler 20oz': 'drop-02-thermal-tumbler-20oz.jpg',
+  'Pour-Over Glass Carafe': 'pour-over-glass-carafe.jpg',
+  'Pocket Espresso Mug 8oz': 'pocket-espresso-mug-8oz.jpg',
+  'Drop 03 Ripstop Sling Bag': 'drop-03-ripstop-sling-bag.jpg',
+  'Slim Carbon Card Wallet': 'slim-carbon-card-wallet.jpg',
+  'Matte Titanium Key Organizer': 'matte-titanium-key-organizer.jpg',
+  'Compact Tech Pouch': 'compact-tech-pouch.jpg',
+  'Desktop DAC Dongle': 'desktop-dac-dongle.jpg',
+  'Foam Earbud Tips Pack': 'foam-earbud-tips-pack.jpg',
+  'Low-Profile Desk Lightbar': 'low-profile-desk-lightbar.jpg',
+  'Drop 05 Collector Edition Pack': 'drop-05-collector-edition-pack.jpg',
+  'Drop 06 Heavyweight Crewneck': 'drop-06-heavyweight-crewneck.jpg',
+  'Drop 07 Cordura Cap': 'drop-07-cordura-cap.jpg',
+  'Drop 08 Mystery Crate Mini': 'drop-08-mystery-crate-mini.jpg',
+  'Aluminum Monitor Riser': 'aluminum-monitor-riser.jpg',
+  'Drop 01 Minimal Desk Mat': 'drop-01-minimal-desk-mat.jpg',
+  'Keycap Puller & Brush Kit': 'keycap-puller-brush-kit.jpg',
+  'Drop 04 Studio Coiled Cable': 'drop-04-studio-coiled-cable.jpg',
+  'Silicone Straw & Lid Set': 'silicone-straw-lid-set.jpg',
+};
+
 async function fetchAdminData(token) {
   const [dashRes, ordRes] = await Promise.all([
     apiRequest('/admin/dashboard', { token }),
@@ -62,6 +85,33 @@ export default function AdminPanel({ products, onRefreshCatalog }) {
     await loadAdmin();
   }
 
+  async function handleUpdateProductImages() {
+  try {
+    let updated = 0;
+
+    for (const product of products) {
+      const imageFile = productImageFiles[product.name];
+
+      if (!imageFile) continue;
+
+      await apiRequest(`/admin/products/${product.id}`, {
+        method: 'PUT',
+        token,
+        body: {
+          imageUrl: `https://daily-drop-jet.vercel.app/products/${imageFile}`,
+        },
+      });
+
+      updated++;
+    }
+
+    setMessage(`Successfully updated ${updated} product images!`);
+    await onRefreshCatalog();
+  } catch (err) {
+    setMessage(`Image update failed: ${err.message}`);
+  }
+}
+
   async function handleStatusChange(orderId, status) {
     try {
       await apiRequest(`/admin/orders/${orderId}/status`, {
@@ -89,6 +139,25 @@ export default function AdminPanel({ products, onRefreshCatalog }) {
   return (
     <section style={{ border: '2px solid #222', padding: 16, borderRadius: 8, marginBottom: 24 }}>
       <h2>Admin Console</h2>
+      <div style={{ marginBottom: 16 }}>
+  <h3>Product Images</h3>
+  <p>Update all 20 product images using the DailyDrop image library.</p>
+
+  <button
+    onClick={handleUpdateProductImages}
+    style={{
+      padding: '10px 18px',
+      background: '#8b5cf6',
+      color: '#fff',
+      border: 'none',
+      borderRadius: 8,
+      cursor: 'pointer',
+      fontWeight: 700,
+    }}
+  >
+    Update All Product Images
+  </button>
+</div>
       {message && <p style={{ color: '#0a58ca' }}>{message}</p>}
 
       {stats && (

@@ -1,4 +1,4 @@
-﻿    const db = require('../config/db');
+const db = require('../config/db');
 const PaymentProviderFactory = require('../patterns/PaymentProviderFactory');
 const { AppError } = require('../utils/errors');
 
@@ -21,14 +21,14 @@ async function releaseOrderReservations(client, orderId) {
     [orderId]
   );
 
-  for (const r of rows) {
+  for (const reservation of rows) {
     await client.query(
       'UPDATE products SET stock = stock + $1 WHERE id = $2',
-      [r.quantity, r.product_id]
+      [reservation.quantity, reservation.product_id]
     );
     await client.query(
       "UPDATE stock_reservations SET status = 'released' WHERE id = $1",
-      [r.id]
+      [reservation.id]
     );
   }
 }
@@ -92,10 +92,11 @@ async function transitionOrderStatus(orderId, nextStatus, reason, actorId = null
   }
 }
 
-async function processMayaWebhook(rawBody, signatureHeader) {
+async function processMayaWebhook(rawBody, signatureHeader, timestampHeader) {
   const provider = PaymentProviderFactory.create('maya');
-  if (!provider.verifyWebhookSignature(rawBody, signatureHeader)) {
-    throw new AppError(401, 'INVALID_SIGNATURE', 'Invalid webhook signature');
+
+  if (!provider.verifyWebhookSignature(rawBody, signatureHeader, timestampHeader)) {
+    throw new AppError(401, 'INVALID_SIGNATURE', 'Invalid Maya webhook signature');
   }
 
   let event;
@@ -105,23 +106,30 @@ async function processMayaWebhook(rawBody, signatureHeader) {
     throw new AppError(400, 'INVALID_JSON', 'Malformed webhook JSON payload');
   }
 
-  const eventId = String(event.id || event.eventId || '').trim();
-  const eventType = String(event.type || event.eventType || '').trim();
-  if (!eventId || !eventType) {
-    throw new AppError(422, 'INVALID_WEBHOOK_EVENT', 'Webhook requires id and type');
+  const paymentId = String(event.id || '').trim();
+  const paymentStatus = String(event.paymentStatus || '').trim().toUpperCase();
+  const orderId = String(event.requestReferenceNumber || '').trim();
+
+  if (!paymentId || !paymentStatus || !orderId) {
+    throw new AppError(
+      422,
+      'INVALID_WEBHOOK_EVENT',
+      'Maya webhook requires id, paymentStatus, and requestReferenceNumber'
+    );
   }
 
+  const eventId = `${paymentId}:${paymentStatus}`;
   const client = await db.getClient();
+
   try {
     await client.query('BEGIN');
 
-    // Idempotency check via unique event_id
     const inserted = await client.query(
-      `INSERT INTO webhook_events (event_id, event_type, payload)
-       VALUES ($1, $2, $3::jsonb)
+      `INSERT INTO webhook_events (event_id, event_type, payload, processed_at)
+       VALUES ($1, $2, $3::jsonb, now())
        ON CONFLICT (event_id) DO NOTHING
        RETURNING id`,
-      [eventId, eventType, JSON.stringify(event)]
+      [eventId, paymentStatus, JSON.stringify(event)]
     );
 
     if (inserted.rows.length === 0) {
@@ -129,52 +137,91 @@ async function processMayaWebhook(rawBody, signatureHeader) {
       return { deduplicated: true, eventId };
     }
 
-    const data = event.data || {};
-    const orderId = data.requestReferenceNumber || data.orderId;
-    const gatewayRef = data.id || data.checkoutId || data.paymentId;
-
-    if (!orderId && !gatewayRef) {
-      await client.query('COMMIT');
-      return { ignored: true, reason: 'No order reference in event', eventId };
-    }
-
     const orderRes = await client.query(
-      'SELECT * FROM orders WHERE id = $1 OR gateway_ref = $2 FOR UPDATE',
-      [orderId || '00000000-0000-0000-0000-000000000000', gatewayRef || '']
+      'SELECT * FROM orders WHERE id = $1 FOR UPDATE',
+      [orderId]
     );
+
     const order = orderRes.rows[0];
+
     if (!order) {
-      await client.query('COMMIT');
-      return { ignored: true, reason: 'Matching order not found', eventId };
+      throw new AppError(404, 'ORDER_NOT_FOUND', 'Maya webhook order not found');
     }
 
-    const reportedAmount = data.totalAmount?.value ?? data.amount?.value ?? null;
-    const reportedCurrency = data.totalAmount?.currency ?? data.amount?.currency ?? order.currency;
+    let nextStatus = null;
+    let mismatchNote = null;
 
-    if (eventType.includes('PAID') || eventType.includes('SUCCEEDED') || eventType.includes('COMPLETED')) {
-      if (reportedAmount !== null && Number(reportedAmount) !== Number(order.total_amount)) {
-        const note = `Expected ${order.total_amount} ${order.currency}, got ${reportedAmount} ${reportedCurrency}`;
-        await transitionOrderStatus(order.id, 'flagged_mismatch', `Webhook amount mismatch: ${note}`, null, {
-          mismatchNote: note,
-        });
-      } else if (reportedCurrency && reportedCurrency !== order.currency) {
-        const note = `Expected currency ${order.currency}, got ${reportedCurrency}`;
-        await transitionOrderStatus(order.id, 'flagged_mismatch', `Webhook currency mismatch: ${note}`, null, {
-          mismatchNote: note,
-        });
-      } else if (order.status === 'pending_payment') {
-        await transitionOrderStatus(order.id, 'paid', `Verified via webhook ${eventId}`);
+    if (paymentStatus === 'PAYMENT_SUCCESS') {
+      const amount = event.totalAmount?.value;
+      const currency = event.totalAmount?.currency;
+
+      if (amount === undefined || amount === null) {
+        throw new AppError(422, 'MISSING_PAYMENT_AMOUNT', 'Missing Maya payment amount');
       }
-    } else if (eventType.includes('EXPIRED') && order.status === 'pending_payment') {
-      await transitionOrderStatus(order.id, 'expired', `Expired via webhook ${eventId}`);
-    } else if (eventType.includes('CANCELLED') || eventType.includes('FAILED')) {
-      if (order.status === 'pending_payment') {
-        await transitionOrderStatus(order.id, 'cancelled', `Cancelled/failed via webhook ${eventId}`);
+
+      if (Number(amount) !== Number(order.total_amount)) {
+        mismatchNote = `Expected ${order.total_amount} ${order.currency}, got ${amount} ${currency || 'unknown'}`;
+        nextStatus = 'flagged_mismatch';
+      } else if (
+        currency &&
+        currency.toUpperCase() !== String(order.currency).toUpperCase()
+      ) {
+        mismatchNote = `Expected currency ${order.currency}, got ${currency}`;
+        nextStatus = 'flagged_mismatch';
+      } else {
+        nextStatus = 'paid';
       }
+    } else if (paymentStatus === 'PAYMENT_EXPIRED') {
+      nextStatus = 'expired';
+    } else if (
+      paymentStatus === 'PAYMENT_FAILED' ||
+      paymentStatus === 'PAYMENT_CANCELLED'
+    ) {
+      nextStatus = 'cancelled';
+    }
+
+    if (nextStatus && order.status === 'pending_payment') {
+      if (!(ALLOWED_TRANSITIONS[order.status] || []).includes(nextStatus)) {
+        throw new AppError(409, 'ILLEGAL_STATUS_TRANSITION', 'Invalid payment status transition');
+      }
+
+      if (nextStatus === 'paid') {
+        await consumeOrderReservations(client, order.id);
+      } else if (nextStatus === 'cancelled' || nextStatus === 'expired') {
+        await releaseOrderReservations(client, order.id);
+      }
+
+      await client.query(
+        `UPDATE orders
+         SET status = $1,
+             mismatch_note = COALESCE($2, mismatch_note),
+             updated_at = now()
+         WHERE id = $3`,
+        [nextStatus, mismatchNote, order.id]
+      );
+
+      await client.query(
+        `INSERT INTO order_status_history
+         (order_id, from_status, to_status, reason, actor_id)
+         VALUES ($1, $2, $3, $4, NULL)`,
+        [
+          order.id,
+          order.status,
+          nextStatus,
+          `Maya webhook ${paymentStatus} (${eventId})`
+        ]
+      );
     }
 
     await client.query('COMMIT');
-    return { deduplicated: false, eventId, orderId: order.id };
+
+    return {
+      deduplicated: false,
+      eventId,
+      orderId: order.id,
+      paymentStatus,
+      updated: Boolean(nextStatus)
+    };
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;
@@ -207,6 +254,7 @@ async function reconcileOrderPayment(orderId, actorId = null) {
 
   return order;
 }
+
 
 module.exports = {
   ALLOWED_TRANSITIONS,

@@ -1,3 +1,4 @@
+import './App.css';
 import { useCallback, useEffect, useState } from 'react';
 import { apiRequest } from './api/client';
 import { StoreProvider } from './context/StoreProvider';
@@ -14,17 +15,20 @@ function StorefrontApp() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [search, setSearch] = useState('');
+  const [selectedProduct, setSelectedProduct] = useState(null);
   const [category, setCategory] = useState('');
   const [dropOnly, setDropOnly] = useState(false);
   const [sort, setSort] = useState('newest');
 
-  // 'cart' | 'ai' | 'admin' | 'auth' | null
+
   const [drawer, setDrawer] = useState(null);
   const [isRegisterMode, setIsRegisterMode] = useState(false);
 
-  const [email, setEmail] = useState('customer1@dailydrop.ph');
-  const [password, setPassword] = useState('Password123!');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
+  const [authLoading, setAuthLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [toast, setToast] = useState('');
 
   const [checkoutOutcome, setCheckoutOutcome] = useState(() => {
@@ -92,48 +96,58 @@ function StorefrontApp() {
   }, [fetchCatalog, showToast]);
 
   async function handleAuthSubmit(e) {
-    e.preventDefault();
+  e.preventDefault();
+  setAuthError('');
+  setAuthLoading(true);
+
+  try {
+    const endpoint = isRegisterMode ? '/auth/register' : '/auth/login';
+
+    const res = await apiRequest(endpoint, {
+      method: 'POST',
+      body: { email: email.trim(), password },
+    });
+
+    saveAuth(res.data.token, res.data.user);
+    setDrawer(null);
+    setPassword('');
+    setShowPassword(false);
+
+    showToast(
+      isRegisterMode
+        ? `Account created! Welcome, ${res.data.user.email}`
+        : `Welcome back, ${res.data.user.email}`
+    );
+  } catch (err) {
+    setAuthError(err.message || 'Something went wrong. Please try again.');
+  } finally {
+    setAuthLoading(false);
+  }
+}
+
+async function handleQuickAdd(product) {
+  if (!user) {
     setAuthError('');
-    try {
-      const endpoint = isRegisterMode ? '/auth/register' : '/auth/login';
-      const res = await apiRequest(endpoint, {
-        method: 'POST',
-        body: { email, password },
-      });
-      saveAuth(res.data.token, res.data.user);
-      setDrawer(null);
-      showToast(
-        isRegisterMode
-          ? `Account created! Welcome, ${res.data.user.email}`
-          : `Welcome back, ${res.data.user.email}`
-      );
-    } catch (err) {
-      setAuthError(err.message);
-    }
+    setEmail('');
+    setPassword('');
+    setIsRegisterMode(false);
+    setDrawer('auth');
+    return;
   }
 
-  async function handleQuickAdd(product) {
-    if (!user) {
-      setDrawer('auth');
-      return;
-    }
-    try {
-      await addToCart(product.id, 1);
-      showToast(`Added "${product.name}" to your bag`);
-    } catch (err) {
-      showToast(err.message);
-    }
+  try {
+    await addToCart(product.id, 1);
+    showToast(`Added "${product.name}" to your cart`);
+  } catch (err) {
+    showToast(err.message || 'Failed to add product to cart');
   }
+}
 
   const totalUnits = (cart?.items || []).reduce((sum, item) => sum + item.quantity, 0);
 
   return (
     <div>
-      {/* Top Announcement Bar */}
-      <div className="dd-promo-bar">
-        BUNDLE &amp; SAVE: Buy any 2+ Limited Drop items and get an automatic 5% Drop Discount • Free shipping over ₱1,500
-      </div>
-
+      
       {/* Sticky Shop Navigation Bar */}
       <header className="dd-navbar">
         <div className="dd-navbar-inner">
@@ -146,7 +160,7 @@ function StorefrontApp() {
               setSort('newest');
             }}
           >
-            <span className="dd-logo-badge">DD</span>
+            <span className="dd-logo-badge"></span>
             <span className="dd-brand-title">DailyDrop</span>
           </div>
 
@@ -161,7 +175,7 @@ function StorefrontApp() {
 
           <div className="dd-nav-actions">
             <button className="ai-btn" onClick={() => setDrawer('ai')}>
-              ✨ AI Smart Finder
+              Finder
             </button>
 
             {user?.role === 'admin' && (
@@ -187,11 +201,14 @@ function StorefrontApp() {
             ) : (
               <button
                 onClick={() => {
-                  setAuthError('');
-                  setDrawer('auth');
-                }}
-              >
-                Sign In
+                setAuthError('');
+                setEmail('');
+                setPassword('');
+                setIsRegisterMode(false);
+                setDrawer('auth');
+              }}
+                >
+             Sign In
               </button>
             )}
           </div>
@@ -253,20 +270,20 @@ function StorefrontApp() {
             <span className="dd-hero-eyebrow">WEEKLY LIMITED DROP • LIVE NOW</span>
             <h1>Curated Gear &amp; Small-Batch Drops</h1>
             <p>
-              Verified stock reservations, instant Maya Sandbox checkout, and AI-powered discovery grounded in live inventory.
+              
             </p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <button onClick={() => setDropOnly((prev) => !prev)}>
                 {dropOnly ? 'Showing Limited Drops' : 'Shop Limited Drops'}
               </button>
               <button className="ghost" onClick={() => setDrawer('ai')}>
-                Ask AI Shopping Assistant
+                Ask Shopping Assistant
               </button>
             </div>
           </div>
         </section>
 
-        {/* Category Filter Pills + Sort */}
+        {}
         <div className="dd-toolbar">
           <div className="dd-pills">
             <button
@@ -308,7 +325,19 @@ function StorefrontApp() {
         {/* Product Grid */}
         <section className="dd-grid">
           {products.map((p) => (
-            <article key={p.id} className="dd-product-card">
+            <article
+  key={p.id}
+  className="dd-product-card"
+  onClick={() => setSelectedProduct(p)}
+  role="button"
+  tabIndex={0}
+  onKeyDown={(e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      setSelectedProduct(p);
+    }
+  }}
+>
               <div className="dd-product-media">
                 <img
                   src={p.image_url || FALLBACK_IMAGE}
@@ -335,7 +364,10 @@ function StorefrontApp() {
                   <span className="dd-price">₱{Number(p.price).toFixed(2)}</span>
                   <button
                     disabled={p.stock <= 0}
-                    onClick={() => handleQuickAdd(p)}
+                    onClick={(e) => {
+                    e.stopPropagation();
+                    handleQuickAdd(p);
+                    }}
                   >
                     {p.stock <= 0 ? 'Sold Out' : user ? 'Add to Bag' : 'Sign In to Buy'}
                   </button>
@@ -344,9 +376,87 @@ function StorefrontApp() {
             </article>
           ))}
         </section>
+      
       </main>
 
+      {/* Product Details Popup */}
+      {selectedProduct && (
+        <div
+          className="dd-product-overlay"
+          onClick={() => setSelectedProduct(null)}
+        >
+          <div
+            className="dd-product-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <button
+              className="dd-product-close"
+              onClick={() => setSelectedProduct(null)}
+            >
+              ✕
+            </button>
+
+            <div className="dd-product-detail-image">
+              <img
+                src={selectedProduct.image_url || FALLBACK_IMAGE}
+                alt={selectedProduct.name}
+                onError={(e) => {
+                  e.currentTarget.onerror = null;
+                  e.currentTarget.src = FALLBACK_IMAGE;
+                }}
+              />
+            </div>
+
+            <div className="dd-product-detail-info">
+              <span className="dd-product-cat">
+                {selectedProduct.category_name || 'Release'}
+              </span>
+
+              <h2>{selectedProduct.name}</h2>
+
+              <p className="dd-product-detail-description">
+                {selectedProduct.description || 'No description available.'}
+              </p>
+
+              <h3 className="dd-product-detail-price">
+                ₱{Number(selectedProduct.price).toFixed(2)}
+              </h3>
+
+              <p>
+                <strong>Availability:</strong>{' '}
+                {selectedProduct.stock > 0
+                  ? `${selectedProduct.stock} items in stock`
+                  : 'Sold Out'}
+              </p>
+
+              {selectedProduct.is_drop && (
+                <p>
+                  <strong>Limited Drop:</strong>{' '}
+                  Maximum {selectedProduct.max_per_order} per order
+                </p>
+              )}
+
+              <button
+                className="dd-product-detail-add"
+                disabled={selectedProduct.stock <= 0}
+                onClick={() => {
+                  handleQuickAdd(selectedProduct);
+                  setSelectedProduct(null);
+                }}
+              >
+                {selectedProduct.stock <= 0
+                  ? 'Sold Out'
+                  : user
+                    ? 'Add to Cart'
+                    : 'Sign In to Buy'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Slide-Over Drawer for Cart, AI Finder, Admin, or Auth */}
+
       {drawer && (
         <div className="dd-overlay" onClick={() => setDrawer(null)}>
           <div className="dd-drawer" onClick={(e) => e.stopPropagation()}>
@@ -368,59 +478,99 @@ function StorefrontApp() {
               <AdminPanel products={products} onRefreshCatalog={loadCatalog} />
             )}
 
-            {drawer === 'auth' && (
-              <form onSubmit={handleAuthSubmit} style={{ display: 'grid', gap: 12 }}>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    type="button"
-                    className={!isRegisterMode ? '' : 'ghost'}
-                    onClick={() => {
-                      setIsRegisterMode(false);
-                      setAuthError('');
-                    }}
-                  >
-                    Sign In
-                  </button>
-                  <button
-                    type="button"
-                    className={isRegisterMode ? '' : 'ghost'}
-                    onClick={() => {
-                      setIsRegisterMode(true);
-                      setAuthError('');
-                    }}
-                  >
-                    Create Account
-                  </button>
-                </div>
+            
+{drawer === 'auth' && (
+  <div className="dd-auth">
+    <div className="dd-auth-intro">
+      <span className="dd-auth-logo">D</span>
+      <p className="dd-auth-eyebrow">WELCOME TO DAILYDROP</p>
+      <h2>{isRegisterMode ? 'Create your account.' : 'Welcome back.'}</h2>
+      <p>
+        {isRegisterMode
+          ? 'Join DailyDrop and discover products picked just for you.'
+          : 'Sign in to continue shopping and manage your orders.'}
+      </p>
+    </div>
 
-                {!isRegisterMode && (
-                  <p style={{ color: 'var(--muted)', margin: 0, fontSize: '0.88rem' }}>
-                    Demo accounts: <code>customer1@dailydrop.ph</code> or{' '}
-                    <code>admin@dailydrop.ph</code> (Password: <code>Password123!</code>).
-                  </p>
-                )}
+    <div className="dd-auth-tabs">
+      <button
+        type="button"
+        className={!isRegisterMode ? 'active' : ''}
+        onClick={() => {
+          setIsRegisterMode(false);
+          setAuthError('');
+        }}
+      >
+        Sign In
+      </button>
+      <button
+        type="button"
+        className={isRegisterMode ? 'active' : ''}
+        onClick={() => {
+          setIsRegisterMode(true);
+          setAuthError('');
+        }}
+      >
+        Create Account
+      </button>
+    </div>
 
-                <input
-                  type="email"
-                  placeholder="Email address"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                />
-                <input
-                  type="password"
-                  placeholder="Password (min 8 characters)"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  minLength={8}
-                  required
-                />
-                {authError && <p style={{ color: '#fda4af', margin: 0 }}>{authError}</p>}
-                <button type="submit">
-                  {isRegisterMode ? 'Register & Sign In' : 'Sign In'}
-                </button>
-              </form>
-            )}
+    <form className="dd-auth-form" onSubmit={handleAuthSubmit}>
+      <label htmlFor="dd-auth-email">Email address</label>
+      <input
+        id="dd-auth-email"
+        type="email"
+        placeholder="you@example.com"
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        autoComplete="email"
+        required
+      />
+
+      <label htmlFor="dd-auth-password">Password</label>
+      <div className="dd-auth-password">
+        <input
+          id="dd-auth-password"
+          type={showPassword ? 'text' : 'password'}
+          placeholder="At least 8 characters"
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          minLength={8}
+          maxLength={128}
+          autoComplete={isRegisterMode ? 'new-password' : 'current-password'}
+          required
+        />
+        <button
+          type="button"
+          className="dd-auth-show"
+          onClick={() => setShowPassword((prev) => !prev)}
+        >
+          {showPassword ? 'Hide' : 'Show'}
+        </button>
+      </div>
+
+      {authError && (
+        <p className="dd-auth-error" role="alert">{authError}</p>
+      )}
+
+      <button
+        className="dd-auth-submit"
+        type="submit"
+        disabled={authLoading}
+      >
+        {authLoading ? (
+          <><span className="dd-spinner" /> {isRegisterMode ? 'Creating account...' : 'Signing in...'}</>
+        ) : (
+          isRegisterMode ? 'Create My Account →' : 'Sign In →'
+        )}
+      </button>
+    </form>
+
+    <p className="dd-auth-footer">
+      By continuing, you agree to shop responsibly with DailyDrop.
+    </p>
+  </div>
+)}
           </div>
         </div>
       )}

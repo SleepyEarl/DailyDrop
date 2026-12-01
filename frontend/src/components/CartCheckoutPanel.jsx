@@ -1,20 +1,33 @@
-import { useEffect, useState } from 'react';
-import { apiRequest } from '../api/client';
-import { useStore } from '../context/useStore';
+import { useEffect, useState } from "react";
+import { apiRequest } from "../api/client";
+import { useStore } from "../context/useStore";
 
 async function fetchOrders(token) {
-  const res = await apiRequest('/orders', { token });
+  const res = await apiRequest("/orders", { token });
   return res.data || [];
 }
 
 export default function CartCheckoutPanel() {
-  const { token, user, cart, refreshCart, removeFromCart } = useStore();
-  const [shippingAddress, setShippingAddress] = useState('Iligan City, Lanao del Norte');
-  const [couponCode, setCouponCode] = useState('');
+  const { token, user, cart, refreshCart, removeFromCart, addToCart } =
+    useStore();
+
+  const [shippingAddress, setShippingAddress] = useState(
+    "Iligan City, Lanao del Norte",
+  );
+  const [couponCode, setCouponCode] = useState("");
   const [orders, setOrders] = useState([]);
-  const [statusMsg, setStatusMsg] = useState('');
-  const [errorMsg, setErrorMsg] = useState('');
+  const [statusMsg, setStatusMsg] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
   const [submitting, setSubmitting] = useState(false);
+
+  async function handleQuantityChange(productId, quantity) {
+    setErrorMsg("");
+    try {
+      await addToCart(productId, quantity);
+    } catch (err) {
+      setErrorMsg(`${err.code}: ${err.message}`);
+    }
+  }
 
   const loadOrders = async () => {
     if (!token) return;
@@ -45,33 +58,47 @@ export default function CartCheckoutPanel() {
   }, [token]);
 
   if (!user) {
-    return <p>Sign in as a customer to use your cart, apply coupons, and check out.</p>;
+    return (
+      <div className="dd-cart">
+        <div className="dd-cart-empty">
+          <h3>Sign in to continue</h3>
+          <p>
+            Access your shopping bag, apply coupons, and manage your orders.
+          </p>
+        </div>
+      </div>
+    );
   }
 
   async function handleCheckout(e) {
     e.preventDefault();
-    setErrorMsg('');
-    setStatusMsg('');
+    setErrorMsg("");
+    setStatusMsg("");
     setSubmitting(true);
+
     try {
       const idempotencyKey = `dd-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-      const res = await apiRequest('/checkout', {
-        method: 'POST',
+
+      const res = await apiRequest("/checkout", {
+        method: "POST",
         token,
-        headers: { 'Idempotency-Key': idempotencyKey },
+        headers: { "Idempotency-Key": idempotencyKey },
         body: {
           shippingAddress,
           couponCode: couponCode.trim() || null,
-          provider: 'maya',
+          provider: "maya",
         },
       });
+
       await refreshCart();
       await loadOrders();
+
       setStatusMsg(
-        `Order ${res.data.order.id.slice(0, 8)} created (Total: ₱${Number(res.data.order.total_amount).toFixed(2)}).`
+        `Order ${res.data.order.id.slice(0, 8)} created (Total: ₱${Number(res.data.order.total_amount).toFixed(2)}).`,
       );
+
       if (res.data.checkoutUrl) {
-        window.open(res.data.checkoutUrl, '_blank', 'noopener,noreferrer');
+        window.open(res.data.checkoutUrl, "_blank", "noopener,noreferrer");
       }
     } catch (err) {
       setErrorMsg(`${err.code}: ${err.message}`);
@@ -81,79 +108,181 @@ export default function CartCheckoutPanel() {
   }
 
   async function handleCancel(orderId) {
-    setErrorMsg('');
+    setErrorMsg("");
+
     try {
-      await apiRequest(`/orders/${orderId}/cancel`, { method: 'POST', token });
+      await apiRequest(`/orders/${orderId}/cancel`, {
+        method: "POST",
+        token,
+      });
+
       await loadOrders();
-      setStatusMsg('Order cancelled and reserved stock released.');
+      setStatusMsg("Order cancelled and reserved stock released.");
     } catch (err) {
       setErrorMsg(`${err.code}: ${err.message}`);
     }
   }
 
   return (
-    <section style={{ border: '1px solid #ddd', padding: 16, borderRadius: 8, marginBottom: 24 }}>
-      <h2>Cart & Checkout ({user.email})</h2>
+    <div className="dd-cart">
+      <section className="dd-cart-section">
+        <h2 className="dd-cart-heading">Your Shopping Bag</h2>
 
-      {cart.items.length === 0 ? (
-        <p>Your cart is currently empty.</p>
-      ) : (
-        <div>
-          {cart.items.map((item) => (
-            <div key={item.productId} style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-              <span>
-                {item.name} × {item.quantity} {item.isDrop ? '[DROP]' : ''} — ₱{item.lineTotal.toFixed(2)}
-              </span>
-              <button onClick={() => removeFromCart(item.productId)}>Remove</button>
-            </div>
-          ))}
-          <hr />
-          <div>Subtotal: ₱{cart.subtotal.toFixed(2)}</div>
-          <div>Drop Bundle Discount: -₱{cart.bundleDiscount.toFixed(2)}</div>
-          <div>Estimated Pre-Coupon Total: ₱{cart.estimatedTotal.toFixed(2)}</div>
-
-          <form onSubmit={handleCheckout} style={{ marginTop: 12, display: 'grid', gap: 8, maxWidth: 420 }}>
-            <input
-              type="text"
-              placeholder="Shipping address"
-              value={shippingAddress}
-              onChange={(e) => setShippingAddress(e.target.value)}
-              required
-              style={{ padding: 8 }}
-            />
-            <input
-              type="text"
-              placeholder="Coupon code (e.g. DROP10, SAVE150)"
-              value={couponCode}
-              onChange={(e) => setCouponCode(e.target.value)}
-              style={{ padding: 8 }}
-            />
-            <button type="submit" disabled={submitting} style={{ padding: 10 }}>
-              {submitting ? 'Processing...' : 'Checkout'}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {statusMsg && <p style={{ color: 'green', marginTop: 10 }}>{statusMsg}</p>}
-      {errorMsg && <p style={{ color: 'crimson', marginTop: 10 }}>{errorMsg}</p>}
-
-      <h3 style={{ marginTop: 20 }}>My Orders</h3>
-      {orders.length === 0 ? (
-        <p>No orders yet.</p>
-      ) : (
-        orders.map((ord) => (
-          <div key={ord.id} style={{ borderTop: '1px solid #eee', padding: '8px 0' }}>
-            <strong>#{ord.id.slice(0, 8)}</strong> • Status: <strong>{ord.status}</strong> • Total: ₱
-            {Number(ord.total_amount).toFixed(2)}
-            {ord.status === 'pending_payment' && (
-              <button style={{ marginLeft: 10 }} onClick={() => handleCancel(ord.id)}>
-                Cancel Order
-              </button>
-            )}
+        {cart.items.length === 0 ? (
+          <div className="dd-cart-empty">
+            <h3>Your bag is empty</h3>
+            <p>Discover something you love and add it to your bag.</p>
           </div>
-        ))
-      )}
-    </section>
+        ) : (
+          <>
+            <div className="dd-cart-list">
+              {cart.items.map((item) => (
+                <div className="dd-cart-item" key={item.productId}>
+                  <div className="dd-cart-item-info">
+                    <p className="dd-cart-item-name">{item.name}</p>
+                    <div className="dd-cart-quantity">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleQuantityChange(item.productId, item.quantity - 1)
+                        }
+                        disabled={item.quantity <= 1}
+                      >
+                        −
+                      </button>
+
+                      <span>{item.quantity}</span>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          handleQuantityChange(item.productId, item.quantity + 1)
+                        }
+                        disabled={
+                          item.quantity >= item.stock ||
+                          (item.isDrop && item.quantity >= item.maxPerOrder)
+                        }
+                      >
+                        +
+                      </button>
+
+                      {item.isDrop && <span>· Drop Bundle</span>}
+                    </div>
+                  </div>
+
+                  <span className="dd-cart-item-price">
+                    ₱{Number(item.lineTotal).toFixed(2)}
+                  </span>
+
+                  <button
+                    type="button"
+                    className="dd-cart-remove"
+                    onClick={() => removeFromCart(item.productId)}
+                  >
+                    Remove
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="dd-cart-summary">
+              <div className="dd-cart-summary-row">
+                <span>Subtotal</span>
+                <span>₱{Number(cart.subtotal).toFixed(2)}</span>
+              </div>
+
+              <div className="dd-cart-summary-row">
+                <span>Drop Bundle Discount</span>
+                <span>-₱{Number(cart.bundleDiscount).toFixed(2)}</span>
+              </div>
+
+              <div className="dd-cart-summary-row dd-cart-summary-total">
+                <span>Estimated Total</span>
+                <span>₱{Number(cart.estimatedTotal).toFixed(2)}</span>
+              </div>
+            </div>
+
+            <form className="dd-cart-form" onSubmit={handleCheckout}>
+              <div className="dd-cart-field">
+                <label htmlFor="dd-shipping">Shipping Address</label>
+                <input
+                  id="dd-shipping"
+                  type="text"
+                  placeholder="Enter your complete address"
+                  value={shippingAddress}
+                  onChange={(e) => setShippingAddress(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="dd-cart-field">
+                <label htmlFor="dd-coupon">Coupon Code</label>
+                <input
+                  id="dd-coupon"
+                  type="text"
+                  placeholder="e.g. DROP10, SAVE150"
+                  value={couponCode}
+                  onChange={(e) => setCouponCode(e.target.value)}
+                />
+              </div>
+
+              <button
+                className="dd-cart-checkout"
+                type="submit"
+                disabled={submitting}
+              >
+                {submitting ? "Processing..." : "Proceed to Checkout →"}
+              </button>
+            </form>
+          </>
+        )}
+
+        {statusMsg && (
+          <p className="dd-cart-message dd-cart-success">{statusMsg}</p>
+        )}
+
+        {errorMsg && (
+          <p className="dd-cart-message dd-cart-error">{errorMsg}</p>
+        )}
+      </section>
+
+      <section className="dd-cart-section">
+        <h2 className="dd-cart-heading">Your Orders</h2>
+
+        {orders.length === 0 ? (
+          <div className="dd-cart-empty">
+            <p>No orders yet. Your purchases will appear here.</p>
+          </div>
+        ) : (
+          <div className="dd-order-list">
+            {orders.map((ord) => (
+              <div className="dd-order-item" key={ord.id}>
+                <div>
+                  <strong>Order #{ord.id.slice(0, 8)}</strong>
+                  <div className="dd-order-status">{ord.status}</div>
+                  <p className="dd-cart-item-meta">
+                    Total: ₱{Number(ord.total_amount).toFixed(2)}
+                  </p>
+                </div>
+
+                {ord.status === "pending_payment" && (
+                  <button
+                    type="button"
+                    className="dd-order-cancel"
+                    onClick={() => handleCancel(ord.id)}
+                  >
+                    Cancel Order
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+
+        {errorMsg && (
+          <p className="dd-cart-message dd-cart-error">{errorMsg}</p>
+        )}
+      </section>
+    </div>
   );
 }

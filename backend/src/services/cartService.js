@@ -44,7 +44,6 @@ async function buildCartSummary(userId) {
     };
   });
 
-  // Level 3 rule: buying 2+ drop units gives a 5% drop-bundle discount on drop items
   const bundleDiscount = dropItemCount >= 2
     ? Number((items.filter((i) => i.isDrop).reduce((sum, i) => sum + i.lineTotal, 0) * 0.05).toFixed(2))
     : 0;

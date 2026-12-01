@@ -114,6 +114,9 @@ class AiDiscoveryService {
         }
       }
 
+      console.log('GEMINI RAW RESPONSE:', response.text);
+      console.log('GEMINI FINISH REASON:', response.candidates?.[0]?.finishReason);
+
       const parsed = JSON.parse(response.text || '{}');
 
       const validated = (Array.isArray(parsed.picks) ? parsed.picks : [])

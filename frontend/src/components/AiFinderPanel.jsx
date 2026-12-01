@@ -76,11 +76,11 @@ export default function AiFinderPanel() {
       <div className="ai-finder-heading">
         <span className="ai-finder-icon">✦</span>
         <div>
-          <span className="ai-finder-label">POWERED BY GEMINI AI</span>
+          <span className="ai-finder-label">Ask Shopping Assistant</span>
           <h2>Find Your Perfect Drop</h2>
           <p>
             Tell us what you're looking for, and we'll find matching
-            products from our available store inventory.
+            products from our available store.
           </p>
         </div>
       </div>
@@ -121,7 +121,7 @@ export default function AiFinderPanel() {
       </form>
 
       <div className="ai-suggestions">
-        <span>TRY ASKING</span>
+        <span>ASK FOR</span>
         <div>
           {SUGGESTIONS.map((suggestion) => (
             <button
@@ -244,3 +244,5 @@ export default function AiFinderPanel() {
     </section>
   );
 }
+
+
