@@ -70,7 +70,7 @@ class AiDiscoveryService {
             contents: prompt,
             config: {
               responseMimeType: 'application/json',
-              maxOutputTokens: 500,
+              maxOutputTokens: 1000,
               abortSignal: controller.signal,
               responseSchema: {
                 type: 'OBJECT',
