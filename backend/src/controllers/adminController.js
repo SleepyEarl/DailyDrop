@@ -1,6 +1,9 @@
 const { z } = require('zod');
 const db = require('../config/db');
-const { transitionOrderStatus, reconcileOrderPayment } = require('../services/orderLifecycleService');
+const {
+  transitionOrderStatus,
+  reconcileOrderPayment,
+} = require('../services/orderLifecycleService');
 const { AppError } = require('../utils/errors');
 const { ok } = require('../utils/response');
 
@@ -34,6 +37,7 @@ const couponSchema = z.object({
 const statusUpdateSchema = z.object({
   status: z.enum([
     'pending_payment',
+    'paid',
     'processing',
     'shipped',
     'delivered',
@@ -246,7 +250,7 @@ async function listOrders(req, res, next) {
     }
     const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
     const { rows } = await db.query(
-      `SELECT o.*,
+      `SELECT o.*, u.email AS customer_email,
               COALESCE(
                 (
                   SELECT json_agg(json_build_object(
@@ -261,6 +265,7 @@ async function listOrders(req, res, next) {
                 '[]'::json
               ) AS items
        FROM orders o
+       JOIN users u ON u.id = o.user_id
        ${where}
        ORDER BY o.created_at DESC
        LIMIT 100`,
