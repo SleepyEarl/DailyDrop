@@ -18,5 +18,5 @@ module.exports = {
   mayaSecretKey: process.env.MAYA_SECRET_KEY || '',
   mayaWebhookSecret: process.env.MAYA_WEBHOOK_SECRET || 'dev-webhook-secret',
   geminiApiKey: process.env.GEMINI_API_KEY || '',
-  geminiModel: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
+  geminiModel: process.env.GEMINI_MODEL || 'gemini-3.5-flash-lite',
 };
