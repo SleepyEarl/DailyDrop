@@ -10,7 +10,13 @@ const checkoutSchema = z.object({
   provider: z.enum(['maya', 'sandbox_test']).optional(),
 });
 
-async function calculateCouponDiscount(client, code, userId, eligibleAmount) {
+async function calculateCouponDiscount(
+  client,
+  code,
+  userId,
+  orderSubtotal,
+  discountableAmount = orderSubtotal
+) {
   if (!code) return { couponCode: null, discount: 0 };
 
   const normalized = code.toUpperCase();
@@ -29,7 +35,7 @@ async function calculateCouponDiscount(client, code, userId, eligibleAmount) {
   if (coupon.used_count >= coupon.max_uses) {
     throw new AppError(422, 'COUPON_EXHAUSTED', 'Coupon usage limit reached');
   }
-  if (eligibleAmount < Number(coupon.min_spend)) {
+  if (orderSubtotal < Number(coupon.min_spend)) {
     throw new AppError(
       422,
       'COUPON_MIN_SPEND',
@@ -49,12 +55,12 @@ async function calculateCouponDiscount(client, code, userId, eligibleAmount) {
 
   const rawDiscount =
     coupon.discount_type === 'percentage'
-      ? (eligibleAmount * Number(coupon.discount_value)) / 100
+      ? (discountableAmount * Number(coupon.discount_value)) / 100
       : Number(coupon.discount_value);
 
   return {
     couponCode: normalized,
-    discount: Number(Math.min(eligibleAmount, rawDiscount).toFixed(2)),
+    discount: Number(Math.min(discountableAmount, rawDiscount).toFixed(2)),
   };
 }
 
@@ -139,6 +145,7 @@ async function createCheckoutOrder(userId, userEmail, idempotencyKey, rawBody) {
       client,
       parsed.data.couponCode,
       userId,
+      subtotal,
       afterBundle
     );
 
@@ -181,7 +188,7 @@ async function createCheckoutOrder(userId, userEmail, idempotencyKey, rawBody) {
         [order.id, item.product_id, item.name, unitPrice, item.quantity, lineTotal]
       );
 
-      // Atomic stock decrement + reservation row
+
       await client.query(
         'UPDATE products SET stock = stock - $1 WHERE id = $2',
         [item.quantity, item.product_id]
@@ -212,7 +219,7 @@ async function createCheckoutOrder(userId, userEmail, idempotencyKey, rawBody) {
       [userId]
     );
 
-    // Façade over payment provider creation
+
     const provider = PaymentProviderFactory.create(order.gateway_provider);
     const successUrl = new URL('/checkout/success', env.frontendUrl);
     successUrl.searchParams.set('orderId', order.id);

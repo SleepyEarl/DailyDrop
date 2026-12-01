@@ -1,4 +1,20 @@
 const API_BASE = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000/api/v1';
+const API_ORIGIN = new URL(
+  API_BASE,
+  typeof window !== 'undefined' ? window.location.origin : 'http://localhost'
+).origin;
+
+if (
+  typeof window !== 'undefined' &&
+  typeof document !== 'undefined' &&
+  API_ORIGIN !== window.location.origin
+) {
+  const apiPreconnect = document.createElement('link');
+  apiPreconnect.rel = 'preconnect';
+  apiPreconnect.href = API_ORIGIN;
+  apiPreconnect.crossOrigin = 'anonymous';
+  document.head.append(apiPreconnect);
+}
 
 let refreshPromise = null;
 

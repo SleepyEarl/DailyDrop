@@ -1,14 +1,14 @@
 :root {
-  --bg: #090b10;
-  --surface: #12151f;
-  --surface-2: #191e2c;
-  --border: #252c3f;
-  --text: #f5f7fb;
-  --muted: #94a0b8;
-  --accent: #ff4d2d;
-  --accent-hover: #ff664a;
-  --green: #22c55e;
-  --radius: 14px;
+  --bg: #fafafc;
+  --surface: #ffffff;
+  --surface-2: #f4f3f8;
+  --border: #e9e7ef;
+  --text: #25243a;
+  --muted: #737487;
+  --accent: #8175b8;
+  --accent-hover: #7164a8;
+  --green: #269b68;
+  --radius: 12px;
 }
 
 * {
@@ -21,25 +21,27 @@ body {
   color: var(--text);
   font-family: 'Inter', system-ui, -apple-system, sans-serif;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
-/* Top Announcement Bar */
-.dd-promo-bar {
-  background: linear-gradient(90deg, #ff4d2d, #ff7847);
-  color: #fff;
-  text-align: center;
-  font-size: 0.8rem;
-  font-weight: 600;
-  padding: 6px 12px;
-  letter-spacing: 0.3px;
+button,
+input,
+select,
+textarea {
+  font: inherit;
 }
+
+img {
+  max-width: 100%;
+}
+
 
 /* Sticky Shop Navbar */
 .dd-navbar {
   position: sticky;
   top: 0;
   z-index: 30;
-  background: rgba(9, 11, 16, 0.88);
+  background: rgba(255, 255, 255, 0.94);
   backdrop-filter: blur(12px);
   border-bottom: 1px solid var(--border);
 }
@@ -75,6 +77,7 @@ body {
   font-size: 1.3rem;
   font-weight: 800;
   letter-spacing: -0.4px;
+  color: var(--text);
 }
 
 .dd-nav-search {
@@ -86,7 +89,7 @@ body {
 
 .dd-nav-search input {
   width: 100%;
-  background: var(--surface);
+  background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: 999px;
   padding: 10px 18px;
@@ -100,7 +103,6 @@ body {
   gap: 10px;
   flex-wrap: wrap;
 }
-
 /* Buttons & Inputs */
 input,
 select {
@@ -150,11 +152,11 @@ button.ghost:hover:not(:disabled) {
 }
 
 button.ai-btn {
-  background: linear-gradient(135deg, #2563eb, #7c3aed);
+  background: var(--accent);
 }
 
 button.ai-btn:hover:not(:disabled) {
-  opacity: 0.92;
+  background: var(--accent-hover);
 }
 
 /* Main Container */
@@ -166,10 +168,9 @@ button.ai-btn:hover:not(:disabled) {
 
 /* Hero Banner */
 .dd-hero {
-  background: radial-gradient(circle at top right, rgba(255, 77, 45, 0.25), transparent 55%),
-    linear-gradient(135deg, #131826 0%, #0e111a 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #f3f1fa 100%);
   border: 1px solid var(--border);
-  border-radius: 18px;
+  border-radius: 16px;
   padding: 36px 32px;
   margin-bottom: 28px;
   display: flex;
@@ -181,7 +182,7 @@ button.ai-btn:hover:not(:disabled) {
 
 .dd-hero-eyebrow {
   display: inline-block;
-  color: #ff856e;
+  color: var(--accent);
   font-size: 0.78rem;
   font-weight: 700;
   text-transform: uppercase;
@@ -194,6 +195,7 @@ button.ai-btn:hover:not(:disabled) {
   font-size: 2rem;
   line-height: 1.15;
   letter-spacing: -0.6px;
+  color: var(--text);
 }
 
 .dd-hero p {
@@ -201,7 +203,6 @@ button.ai-btn:hover:not(:disabled) {
   color: var(--muted);
   max-width: 540px;
 }
-
 /* Category Pills Toolbar */
 .dd-toolbar {
   display: flex;
@@ -248,12 +249,14 @@ button.ai-btn:hover:not(:disabled) {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  transition: transform 0.18s ease, border-color 0.18s ease;
+  transition: transform 0.18s ease, border-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
 .dd-product-card:hover {
   transform: translateY(-3px);
-  border-color: #3a4563;
+  border-color: #c9c1e2;
+  box-shadow: 0 8px 24px rgba(75, 60, 120, 0.08);
 }
 
 .dd-product-media {
@@ -285,8 +288,9 @@ button.ai-btn:hover:not(:disabled) {
   position: absolute;
   bottom: 10px;
   right: 10px;
-  background: rgba(9, 11, 16, 0.8);
+  background: rgba(255, 255, 255, 0.92);
   color: var(--text);
+  border: 1px solid var(--border);
   font-size: 0.74rem;
   padding: 3px 8px;
   border-radius: 6px;
@@ -311,6 +315,7 @@ button.ai-btn:hover:not(:disabled) {
   margin: 0 0 6px;
   font-size: 1.05rem;
   font-weight: 700;
+  color: var(--text);
 }
 
 .dd-product-desc {
@@ -335,6 +340,7 @@ button.ai-btn:hover:not(:disabled) {
 .dd-price {
   font-size: 1.15rem;
   font-weight: 800;
+  color: var(--text);
 }
 
 /* Slide-over Drawer & Modal Overlay */

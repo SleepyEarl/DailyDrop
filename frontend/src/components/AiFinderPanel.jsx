@@ -183,6 +183,8 @@ export default function AiFinderPanel() {
                       <img
                         src={product.image_url || FALLBACK_IMAGE}
                         alt={product.name}
+                        loading="lazy"
+                        decoding="async"
                         onError={(e) => {
                           e.currentTarget.onerror = null;
                           e.currentTarget.src = FALLBACK_IMAGE;

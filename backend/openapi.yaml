@@ -811,9 +811,11 @@ components:
           type: number
           minimum: 0
           exclusiveMinimum: true
+          description: Percentage discounts must not exceed 100; fixed discounts have no percentage cap.
         minSpend:
           type: number
           minimum: 0
+          description: Minimum product subtotal before bundle and coupon discounts.
         expiresAt:
           type: string
           format: date-time

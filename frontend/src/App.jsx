@@ -1,13 +1,14 @@
 import './App.css';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { apiRequest } from './api/client';
 import { StoreProvider } from './context/StoreProvider';
 import { useStore } from './context/useStore';
-import AiFinderPanel from './components/AiFinderPanel';
-import CartCheckoutPanel from './components/CartCheckoutPanel';
-import AdminPanel from './components/AdminPanel';
-import CheckoutReceipt from './components/CheckoutReceipt';
 import InstallAppPrompt from './components/InstallAppPrompt';
+
+const AiFinderPanel = lazy(() => import('./components/AiFinderPanel'));
+const CartCheckoutPanel = lazy(() => import('./components/CartCheckoutPanel'));
+const AdminPanel = lazy(() => import('./components/AdminPanel'));
+const CheckoutReceipt = lazy(() => import('./components/CheckoutReceipt'));
 
 const FALLBACK_IMAGE = 'https://placehold.co/600x400/191e2c/f5f7fb?text=DailyDrop';
 
@@ -228,19 +229,21 @@ async function handleQuickAdd(product) {
       {/* Main Shop Content */}
       <main className="dd-main">
         {checkoutOutcome === 'success' ? (
-          <CheckoutReceipt
-            orderId={new URLSearchParams(window.location.search).get('orderId')}
-            onViewOrders={() => setDrawer('cart')}
-            onContinueShopping={() => {
-              window.history.replaceState({}, '', '/');
-              setCheckoutOutcome(null);
-            }}
-            onSignIn={() => {
-              setAuthError('');
-              setIsRegisterMode(false);
-              setDrawer('auth');
-            }}
-          />
+          <Suspense fallback={<div className="dd-lazy-fallback" role="status">Loading receipt…</div>}>
+            <CheckoutReceipt
+              orderId={new URLSearchParams(window.location.search).get('orderId')}
+              onViewOrders={() => setDrawer('cart')}
+              onContinueShopping={() => {
+                window.history.replaceState({}, '', '/');
+                setCheckoutOutcome(null);
+              }}
+              onSignIn={() => {
+                setAuthError('');
+                setIsRegisterMode(false);
+                setDrawer('auth');
+              }}
+            />
+          </Suspense>
         ) : checkoutOutcome ? (
           <div
             style={{
@@ -342,7 +345,7 @@ async function handleQuickAdd(product) {
 
         {/* Product Grid */}
         <section className="dd-grid">
-          {products.map((p) => (
+          {products.map((p, index) => (
             <article
   key={p.id}
   className="dd-product-card"
@@ -360,6 +363,9 @@ async function handleQuickAdd(product) {
                 <img
                   src={p.image_url || FALLBACK_IMAGE}
                   alt={p.name}
+                  loading={index < 3 ? 'eager' : 'lazy'}
+                  fetchPriority={index === 0 ? 'high' : undefined}
+                  decoding="async"
                   onError={(e) => {
                     e.currentTarget.onerror = null;
                     e.currentTarget.src = FALLBACK_IMAGE;
@@ -476,8 +482,14 @@ async function handleQuickAdd(product) {
       {/* Slide-Over Drawer for Cart, AI Finder, Admin, or Auth */}
 
       {drawer && (
-        <div className="dd-overlay" onClick={() => setDrawer(null)}>
-          <div className="dd-drawer" onClick={(e) => e.stopPropagation()}>
+        <div
+          className={`dd-overlay ${drawer === 'admin' ? 'admin-console-overlay' : ''}`}
+          onClick={() => setDrawer(null)}
+        >
+          <div
+            className={`dd-drawer ${drawer === 'ai' ? 'ai-finder-drawer' : ''} ${drawer === 'admin' ? 'admin-console-drawer' : ''}`}
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="dd-drawer-header">
               <strong>
                 {drawer === 'cart' && 'Your Shopping Bag & Orders'}
@@ -490,11 +502,13 @@ async function handleQuickAdd(product) {
               </button>
             </div>
 
-            {drawer === 'cart' && <CartCheckoutPanel onViewReceipt={handleViewReceipt} />}
-            {drawer === 'ai' && <AiFinderPanel />}
-            {drawer === 'admin' && (
-              <AdminPanel products={products} onRefreshCatalog={loadCatalog} />
-            )}
+            <Suspense fallback={<div className="dd-lazy-fallback" role="status">Loading…</div>}>
+              {drawer === 'cart' && <CartCheckoutPanel onViewReceipt={handleViewReceipt} />}
+              {drawer === 'ai' && <AiFinderPanel />}
+              {drawer === 'admin' && (
+                <AdminPanel products={products} onRefreshCatalog={loadCatalog} />
+              )}
+            </Suspense>
 
             
 {drawer === 'auth' && (

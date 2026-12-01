@@ -32,7 +32,13 @@ const couponSchema = z.object({
   expiresAt: z.string().datetime().optional().nullable(),
   maxUses: z.number().int().positive().optional().default(100),
   isActive: z.boolean().optional().default(true),
-});
+}).refine(
+  (coupon) => coupon.discountType !== 'percentage' || coupon.discountValue <= 100,
+  {
+    path: ['discountValue'],
+    message: 'Percentage discounts cannot exceed 100%',
+  }
+);
 
 const statusUpdateSchema = z.object({
   status: z.enum([

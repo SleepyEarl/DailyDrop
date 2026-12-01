@@ -60,6 +60,54 @@ describe('checkout service', () => {
     ).resolves.toEqual({ couponCode: 'DROP10', discount: 50 });
   });
 
+  it('checks minimum spend against subtotal before bundle discount', async () => {
+    const client = {
+      query: jest
+        .fn()
+        .mockResolvedValueOnce({
+          rows: [{
+            code: 'DROP10',
+            is_active: true,
+            expires_at: null,
+            used_count: 0,
+            max_uses: 10,
+            min_spend: '1000',
+            discount_type: 'percentage',
+            discount_value: '10',
+          }],
+        })
+        .mockResolvedValueOnce({ rows: [{ cnt: 0 }] }),
+    };
+
+    await expect(
+      calculateCouponDiscount(client, 'drop10', 'user-1', 1000, 950)
+    ).resolves.toEqual({ couponCode: 'DROP10', discount: 95 });
+  });
+
+  it('rejects coupons when the order subtotal is below minimum spend', async () => {
+    const client = {
+      query: jest.fn().mockResolvedValue({
+        rows: [{
+          code: 'DROP10',
+          is_active: true,
+          expires_at: null,
+          used_count: 0,
+          max_uses: 10,
+          min_spend: '1000',
+          discount_type: 'percentage',
+          discount_value: '10',
+        }],
+      }),
+    };
+
+    await expect(
+      calculateCouponDiscount(client, 'drop10', 'user-1', 999, 949)
+    ).rejects.toMatchObject({
+      statusCode: 422,
+      code: 'COUPON_MIN_SPEND',
+    });
+  });
+
   it('replays the same customer checkout and stored payment URL without creating another session', async () => {
     const order = {
       id: 'order-1',
