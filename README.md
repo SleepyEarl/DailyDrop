@@ -98,7 +98,7 @@ Requirements: Node.js 20.19+ or 22.12+, PostgreSQL 13+, and a Supabase project w
    if (-not (Test-Path frontend\.env)) { Copy-Item frontend\.env.example frontend\.env }
    ```
 
-2. Configure `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` in `backend\.env`. Keep the Supabase secret key on the server. Add Maya sandbox credentials to test hosted payments. `GEMINI_API_KEY` is optional because the AI Finder has a catalog fallback.
+2. Configure `DATABASE_URL`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY` in `backend\.env` using keys from the same Supabase project. The legacy names `SUPABASE_ANON_KEY` and `SUPABASE_SERVICE_ROLE_KEY` are also accepted. Keep the secret/service-role key on the server; never put it in the frontend. Add Maya sandbox credentials to test hosted payments. `GEMINI_API_KEY` is optional because the AI Finder has a catalog fallback.
 
 3. Install dependencies and initialize a local development database:
 
