@@ -241,18 +241,55 @@ async function reconcileOrderPayment(orderId, actorId = null) {
   }
 
   const provider = PaymentProviderFactory.create(order.gateway_provider || 'maya');
-  const gatewayStatus = await provider.fetchPaymentStatus(order.gateway_ref);
+  const paymentReference =
+    provider.name === 'maya' ? order.id : order.gateway_ref;
+  const gatewayStatus = await provider.fetchPaymentStatus(paymentReference);
+  const status = String(gatewayStatus.status || '').toUpperCase();
+  const successfulStatuses = new Set([
+    'PAYMENT_SUCCESS',
+    'CAPTURED',
+    'PAID',
+    'SUCCEEDED',
+    'COMPLETED',
+  ]);
 
-  if (gatewayStatus.amount !== null && Number(gatewayStatus.amount) !== Number(order.total_amount)) {
-    const note = `Reconcile mismatch: expected ${order.total_amount}, got ${gatewayStatus.amount}`;
-    return transitionOrderStatus(order.id, 'flagged_mismatch', note, actorId, { mismatchNote: note });
+  if (!successfulStatuses.has(status)) {
+    return order;
   }
 
-  if (['PAID', 'SUCCEEDED', 'COMPLETED'].includes(String(gatewayStatus.status).toUpperCase())) {
-    return transitionOrderStatus(order.id, 'paid', 'Reconciled payment status with gateway', actorId);
+  if (provider.name === 'maya' &&
+      (gatewayStatus.amount === null || !gatewayStatus.currency)) {
+    throw new AppError(
+      502,
+      'GATEWAY_LOOKUP_INVALID_RESPONSE',
+      'Maya confirmed payment but did not return an amount and currency for verification'
+    );
   }
 
-  return order;
+  const amountMismatch =
+    gatewayStatus.amount !== null &&
+    Number(gatewayStatus.amount) !== Number(order.total_amount);
+  const currencyMismatch =
+    gatewayStatus.currency &&
+    String(gatewayStatus.currency).toUpperCase() !== String(order.currency).toUpperCase();
+
+  if (amountMismatch || currencyMismatch) {
+    const note = `Reconcile mismatch: expected ${order.total_amount} ${order.currency}, got ${gatewayStatus.amount} ${gatewayStatus.currency || 'unknown'}`;
+    return transitionOrderStatus(
+      order.id,
+      'flagged_mismatch',
+      note,
+      actorId,
+      { mismatchNote: note }
+    );
+  }
+
+  return transitionOrderStatus(
+    order.id,
+    'paid',
+    'Payment verified with Maya by order reference',
+    actorId
+  );
 }
 
 

@@ -4,6 +4,28 @@ import { StoreContext } from './StoreContext';
 
 export function StoreProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem('dd_token') || '');
+    useEffect(() => {
+    function handleAuthRefreshed() {
+      setToken(localStorage.getItem('dd_token') || '');
+      try {
+        setUser(JSON.parse(localStorage.getItem('dd_user') || 'null'));
+      } catch {
+        setUser(null);
+      }
+    }
+
+    function handleAuthExpired() {
+      logout();
+    }
+
+    window.addEventListener('dd:auth-refreshed', handleAuthRefreshed);
+    window.addEventListener('dd:auth-expired', handleAuthExpired);
+
+    return () => {
+      window.removeEventListener('dd:auth-refreshed', handleAuthRefreshed);
+      window.removeEventListener('dd:auth-expired', handleAuthExpired);
+    };
+  }, []);
   const [user, setUser] = useState(() => {
     try {
       return JSON.parse(localStorage.getItem('dd_user') || 'null');
@@ -50,12 +72,14 @@ export function StoreProvider({ children }) {
     };
   }, [token]);
 
-  function saveAuth(nextToken, nextUser) {
-    setToken(nextToken);
-    setUser(nextUser);
-    localStorage.setItem('dd_token', nextToken);
-    localStorage.setItem('dd_user', JSON.stringify(nextUser));
-  }
+  function saveAuth(nextToken, nextUser, nextRefreshToken) {
+  setToken(nextToken);
+  setUser(nextUser);
+
+  localStorage.setItem('dd_token', nextToken);
+  localStorage.setItem('dd_refresh_token', nextRefreshToken);
+  localStorage.setItem('dd_user', JSON.stringify(nextUser));
+}
 
   function logout() {
     setToken('');
@@ -63,6 +87,8 @@ export function StoreProvider({ children }) {
     setCart({ items: [], subtotal: 0, bundleDiscount: 0, estimatedTotal: 0 });
     localStorage.removeItem('dd_token');
     localStorage.removeItem('dd_user');
+    localStorage.removeItem('dd_refresh_token');
+
   }
 
   async function addToCart(productId, quantity = 1) {

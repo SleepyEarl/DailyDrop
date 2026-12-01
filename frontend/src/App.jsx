@@ -41,6 +41,14 @@ function StorefrontApp() {
     return null;
   });
 
+  function handleViewReceipt(orderId) {
+    const receiptUrl = new URL('/checkout/success', window.location.origin);
+    receiptUrl.searchParams.set('orderId', orderId);
+    window.history.pushState({}, '', `${receiptUrl.pathname}${receiptUrl.search}`);
+    setCheckoutOutcome('success');
+    setDrawer(null);
+  }
+
   const showToast = useCallback((msg) => {
     setToast(msg);
     setTimeout(() => {
@@ -110,7 +118,7 @@ function StorefrontApp() {
       body: { email: email.trim(), password },
     });
 
-    saveAuth(res.data.token, res.data.user);
+    saveAuth(res.data.token, res.data.user, res.data.refreshToken);
     setDrawer(null);
     setPassword('');
     setShowPassword(false);
@@ -482,7 +490,7 @@ async function handleQuickAdd(product) {
               </button>
             </div>
 
-            {drawer === 'cart' && <CartCheckoutPanel />}
+            {drawer === 'cart' && <CartCheckoutPanel onViewReceipt={handleViewReceipt} />}
             {drawer === 'ai' && <AiFinderPanel />}
             {drawer === 'admin' && (
               <AdminPanel products={products} onRefreshCatalog={loadCatalog} />

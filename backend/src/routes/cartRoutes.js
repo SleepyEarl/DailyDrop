@@ -1,4 +1,4 @@
-// backend/src/routes/cartRoutes.js
+
 const { Router } = require('express');
 const { requireAuth } = require('../middleware/auth');
 const { getCart, addOrUpdateItem, deleteItem } = require('../controllers/cartController');

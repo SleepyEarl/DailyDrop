@@ -14,7 +14,10 @@ async function calculateCouponDiscount(client, code, userId, eligibleAmount) {
   if (!code) return { couponCode: null, discount: 0 };
 
   const normalized = code.toUpperCase();
-  const res = await client.query('SELECT * FROM coupons WHERE UPPER(code) = $1', [normalized]);
+  const res = await client.query(
+    'SELECT * FROM coupons WHERE UPPER(code) = $1 FOR UPDATE',
+    [normalized]
+  );
   const coupon = res.rows[0];
 
   if (!coupon || !coupon.is_active) {
@@ -56,8 +59,12 @@ async function calculateCouponDiscount(client, code, userId, eligibleAmount) {
 }
 
 async function createCheckoutOrder(userId, userEmail, idempotencyKey, rawBody) {
-  if (!idempotencyKey || String(idempotencyKey).trim().length < 6) {
+  const normalizedIdempotencyKey = String(idempotencyKey || '').trim();
+  if (normalizedIdempotencyKey.length < 6) {
     throw new AppError(422, 'MISSING_IDEMPOTENCY_KEY', 'Idempotency-Key header is required');
+  }
+  if (normalizedIdempotencyKey.length > 200) {
+    throw new AppError(422, 'INVALID_IDEMPOTENCY_KEY', 'Idempotency-Key must be 200 characters or fewer');
   }
 
   const parsed = checkoutSchema.safeParse(rawBody);
@@ -65,16 +72,27 @@ async function createCheckoutOrder(userId, userEmail, idempotencyKey, rawBody) {
     throw new AppError(422, 'VALIDATION_ERROR', 'Invalid checkout details', parsed.error.flatten());
   }
 
-  const existingOrder = await db.query('SELECT * FROM orders WHERE idempotency_key = $1', [
-    String(idempotencyKey).trim(),
-  ]);
-  if (existingOrder.rows[0]) {
-    return { order: existingOrder.rows[0], idempotentReplay: true };
-  }
-
   const client = await db.getClient();
   try {
     await client.query('BEGIN');
+
+    await client.query(
+      'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))',
+      [String(userId), normalizedIdempotencyKey]
+    );
+
+    const existingOrder = await client.query(
+      'SELECT * FROM orders WHERE user_id = $1 AND idempotency_key = $2 FOR UPDATE',
+      [userId, normalizedIdempotencyKey]
+    );
+    if (existingOrder.rows[0]) {
+      await client.query('COMMIT');
+      return {
+        order: existingOrder.rows[0],
+        checkoutUrl: existingOrder.rows[0].checkout_url || null,
+        idempotentReplay: true,
+      };
+    }
 
     const cartRes = await client.query(
       `SELECT ci.product_id, ci.quantity, p.name, p.price, p.stock, p.is_active, p.is_drop, p.max_per_order
@@ -139,7 +157,7 @@ async function createCheckoutOrder(userId, userEmail, idempotencyKey, rawBody) {
        RETURNING *`,
       [
         userId,
-        String(idempotencyKey).trim(),
+        normalizedIdempotencyKey,
         parsed.data.provider || 'maya',
         subtotal,
         bundleDiscount,
@@ -208,8 +226,8 @@ async function createCheckoutOrder(userId, userEmail, idempotencyKey, rawBody) {
     );
 
     const updatedOrderRes = await client.query(
-      'UPDATE orders SET gateway_ref = $1, updated_at = now() WHERE id = $2 RETURNING *',
-      [session.gatewayRef, order.id]
+      'UPDATE orders SET gateway_ref = $1, checkout_url = $2, updated_at = now() WHERE id = $3 RETURNING *',
+      [session.gatewayRef, session.checkoutUrl, order.id]
     );
 
     await client.query('COMMIT');
@@ -226,4 +244,4 @@ async function createCheckoutOrder(userId, userEmail, idempotencyKey, rawBody) {
   }
 }
 
-module.exports = { createCheckoutOrder };
+module.exports = { calculateCouponDiscount, createCheckoutOrder };

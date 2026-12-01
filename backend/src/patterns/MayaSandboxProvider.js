@@ -159,8 +159,8 @@ class MayaSandboxProvider extends PaymentProvider {
     }
   }
 
-  async fetchPaymentStatus(gatewayRef) {
-    if (!env.mayaSecretKey || !gatewayRef || String(gatewayRef).startsWith('maya_sandbox_')) {
+  async fetchPaymentStatus(requestReferenceNumber) {
+    if (!env.mayaSecretKey || !requestReferenceNumber) {
       throw new AppError(503, 'MAYA_NOT_CONFIGURED', 'Cannot verify payment with Maya');
     }
 
@@ -170,7 +170,7 @@ class MayaSandboxProvider extends PaymentProvider {
 
     try {
       const res = await fetch(
-        `${this.baseUrl}/payments/v1/payments/${encodeURIComponent(gatewayRef)}`,
+        `${this.baseUrl}/payments/v1/payment-rrns/${encodeURIComponent(requestReferenceNumber)}`,
         {
           headers: {
             Authorization: `Basic ${encodedAuth}`,
@@ -179,16 +179,42 @@ class MayaSandboxProvider extends PaymentProvider {
         }
       );
 
+      if (res.status === 404) {
+        return { status: 'NOT_FOUND', amount: null, currency: null };
+      }
+
       if (!res.ok) {
         throw new AppError(502, 'GATEWAY_LOOKUP_FAILED', 'Could not verify payment with Maya');
       }
 
       const json = await res.json();
+      const payments = Array.isArray(json) ? json : [];
+      const matchingPayments = payments.filter(
+        (payment) =>
+          String(payment.requestReferenceNumber || '') === String(requestReferenceNumber)
+      );
+      const successfulStatuses = new Set([
+        'PAYMENT_SUCCESS',
+        'CAPTURED',
+        'PAID',
+        'SUCCEEDED',
+        'COMPLETED',
+      ]);
+      const payment =
+        matchingPayments.find((item) =>
+          successfulStatuses.has(
+            String(item.paymentStatus || item.status || '').toUpperCase()
+          )
+        ) || matchingPayments[0];
+
+      if (!payment) {
+        return { status: 'NOT_FOUND', amount: null, currency: null };
+      }
 
       return {
-        status: json.paymentStatus || json.status,
-        amount: json.totalAmount?.value ?? json.amount?.value ?? null,
-        currency: json.totalAmount?.currency ?? json.amount?.currency ?? 'PHP',
+        status: payment.paymentStatus || payment.status || 'UNKNOWN',
+        amount: payment.totalAmount?.value ?? payment.amount?.value ?? null,
+        currency: payment.totalAmount?.currency ?? payment.amount?.currency ?? null,
       };
     } catch (err) {
       if (controller.signal.aborted) {

@@ -2,73 +2,855 @@ openapi: 3.0.3
 info:
   title: DailyDrop API
   version: 1.0.0
-  description: REST API for DailyDrop e-commerce with Maya sandbox checkout, webhooks, and grounded AI discovery.
+  description: REST API for DailyDrop.
 servers:
   - url: http://localhost:4000/api/v1
+    description: Local development
+  - url: https://dailydrop-twn9.onrender.com/api/v1
+    description: Render deployment
+tags:
+  - name: Authentication
+  - name: Catalog
+  - name: Cart
+  - name: Orders
+  - name: Payments
+  - name: AI
+  - name: Administration
+paths:
+  /health:
+    get:
+      tags: [Catalog]
+      summary: Check API health
+      operationId: getHealth
+      responses:
+        '200':
+          description: Service is healthy
+  /auth/register:
+    post:
+      tags: [Authentication]
+      summary: Register a customer account
+      operationId: registerCustomer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRequest'
+            example:
+              email: customer@example.test
+              password: Password123!
+      responses:
+        '201':
+          description: Customer registered and signed in
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /auth/login:
+    post:
+      tags: [Authentication]
+      summary: Sign in and receive a bearer token
+      operationId: login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthRequest'
+      responses:
+        '200':
+          description: Authenticated
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /categories:
+    get:
+      tags: [Catalog]
+      summary: List product categories
+      operationId: listCategories
+      responses:
+        '200':
+          description: Categories ordered by name
+  /products:
+    get:
+      tags: [Catalog]
+      summary: Browse, search, and filter active products
+      operationId: listProducts
+      parameters:
+        - name: search
+          in: query
+          schema:
+            type: string
+          description: Case-insensitive product-name search
+        - name: category
+          in: query
+          schema:
+            type: string
+          description: Category slug
+        - name: minPrice
+          in: query
+          schema:
+            type: number
+            minimum: 0
+        - name: maxPrice
+          in: query
+          schema:
+            type: number
+            minimum: 0
+        - name: dropOnly
+          in: query
+          schema:
+            type: boolean
+        - name: sort
+          in: query
+          schema:
+            type: string
+            enum: [newest, price_asc, price_desc]
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 50
+            default: 12
+      responses:
+        '200':
+          description: Product results with pagination metadata
+  /products/{id}:
+    get:
+      tags: [Catalog]
+      summary: Get an active product
+      operationId: getProduct
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      responses:
+        '200':
+          description: Product details
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /cart:
+    get:
+      tags: [Cart]
+      summary: Get the signed-in customer's cart and calculated totals
+      operationId: getCart
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Cart summary calculated from current product prices
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /cart/items:
+    post:
+      tags: [Cart]
+      summary: Add or set a product quantity in the cart
+      operationId: upsertCartItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CartItemRequest'
+      responses:
+        '200':
+          description: Updated cart and server-calculated totals
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /cart/items/{productId}:
+    delete:
+      tags: [Cart]
+      summary: Remove a product from the current cart
+      operationId: removeCartItem
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: productId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Updated cart
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /checkout:
+    post:
+      tags: [Orders]
+      summary: Calculate totals, reserve stock, create an order, and start payment
+      operationId: checkout
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          description: Reuse the same key to safely retry this customer's checkout.
+          schema:
+            type: string
+            minLength: 6
+            maxLength: 200
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CheckoutRequest'
+            example:
+              shippingAddress: Iligan City, Lanao del Norte
+              couponCode: DROP10
+              provider: maya
+      responses:
+        '201':
+          description: New order created; open checkoutUrl to pay
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutResponse'
+        '200':
+          description: Idempotent replay of the same customer's checkout
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CheckoutResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /orders:
+    get:
+      tags: [Orders]
+      summary: List the signed-in customer's orders
+      operationId: listMyOrders
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Orders with product names and totals
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+  /orders/{id}:
+    get:
+      tags: [Orders]
+      summary: Get an order, its items, and status history
+      operationId: getMyOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      responses:
+        '200':
+          description: Order details
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /orders/{id}/cancel:
+    post:
+      tags: [Orders]
+      summary: Cancel a pending order and release its stock reservation
+      operationId: cancelOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      responses:
+        '200':
+          description: Order cancelled
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /webhooks/maya:
+    post:
+      tags: [Payments]
+      summary: Receive and verify a Maya payment event
+      operationId: mayaWebhook
+      parameters:
+        - name: X-Maya-Webhook-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-Maya-Webhook-Timestamp
+          in: header
+          required: true
+          schema:
+            type: string
+      description: Maya must send the original signed JSON body. Do not edit the body or generate a signature manually.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/MayaWebhookEvent'
+      responses:
+        '200':
+          description: Event processed, ignored, or recognized as a duplicate
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /ai/discover:
+    post:
+      tags: [AI]
+      summary: Recommend available catalog products using AI with a catalog fallback
+      operationId: discoverProducts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AiDiscoveryRequest'
+            example:
+              query: Recommend desk gear under 1500
+              maxBudget: 1500
+      responses:
+        '200':
+          description: Recommendations validated against active in-stock products
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          description: AI request rate limit reached
+  /admin/dashboard:
+    get:
+      tags: [Administration]
+      summary: Get order, sales, and low-stock metrics
+      operationId: getAdminDashboard
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Admin dashboard metrics
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/products:
+    post:
+      tags: [Administration]
+      summary: Create a catalog product
+      operationId: createProduct
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminProductInput'
+      responses:
+        '201':
+          description: Product created
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/products/{id}:
+    put:
+      tags: [Administration]
+      summary: Update a catalog product
+      operationId: updateProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminProductUpdate'
+      responses:
+        '200':
+          description: Product updated
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+    delete:
+      tags: [Administration]
+      summary: Delete or deactivate a catalog product
+      operationId: deleteProduct
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      responses:
+        '204':
+          description: Product deleted
+        '200':
+          description: Product deactivated because it appears in order history
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/products/{id}/stock:
+    post:
+      tags: [Administration]
+      summary: Apply a logged stock adjustment
+      operationId: adjustStock
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StockAdjustment'
+      responses:
+        '200':
+          description: Stock adjusted and audit log recorded
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /admin/coupons:
+    get:
+      tags: [Administration]
+      summary: List coupons
+      operationId: listCoupons
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Coupon list
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags: [Administration]
+      summary: Create a coupon
+      operationId: createCoupon
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CouponInput'
+      responses:
+        '201':
+          description: Coupon created
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+  /admin/orders:
+    get:
+      tags: [Administration]
+      summary: List recent orders, optionally filtered by status
+      operationId: listAdminOrders
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [pending_payment, paid, processing, shipped, delivered, cancelled, expired, flagged_mismatch]
+      responses:
+        '200':
+          description: Orders with customer email, product names, and line totals
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /admin/orders/{id}/status:
+    patch:
+      tags: [Administration]
+      summary: Move an order through the admin fulfillment lifecycle
+      operationId: updateOrderStatus
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderStatusUpdate'
+      responses:
+        '200':
+          description: Order status updated
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /admin/orders/{id}/reconcile:
+    post:
+      tags: [Administration]
+      summary: Verify a pending payment with Maya
+      description: Looks up the payment by this order's merchant reference number and verifies its amount and currency before marking it paid.
+      operationId: reconcileOrder
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/UuidPath'
+      responses:
+        '200':
+          description: Current order after the gateway check
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '502':
+          description: Maya returned an invalid payment response
+        '504':
+          description: Maya payment-status check timed out
 components:
   securitySchemes:
     bearerAuth:
       type: http
       scheme: bearer
       bearerFormat: JWT
-paths:
-  /health:
-    get:
-      summary: Health check
-      responses:
-        "200":
-          description: Service healthy
-  /auth/register:
-    post:
-      summary: Register customer
-      responses:
-        "201":
-          description: Created
-  /auth/login:
-    post:
-      summary: Sign in
-      responses:
-        "200":
-          description: Authenticated
-  /products:
-    get:
-      summary: List active products
-      responses:
-        "200":
-          description: Product list
-  /cart:
-    get:
-      summary: Get current user cart
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: Cart summary
-  /checkout:
-    post:
-      summary: Create order and payment checkout session
-      security:
-        - bearerAuth: []
-      responses:
-        "201":
-          description: Order created
-  /webhooks/maya:
-    post:
-      summary: Receive signed Maya webhook event
-      responses:
-        "200":
-          description: Event processed
-  /ai/discover:
-    post:
-      summary: Grounded AI product discovery assistant
-      responses:
-        "200":
-          description: Validated recommendations
-  /admin/dashboard:
-    get:
-      summary: Admin operational summary
-      security:
-        - bearerAuth: []
-      responses:
-        "200":
-          description: Dashboard metrics
+  parameters:
+    UuidPath:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    Unauthorized:
+      description: Missing, invalid, or expired bearer token
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Forbidden:
+      description: Authenticated user is not allowed to perform this action
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    NotFound:
+      description: Requested record was not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    Conflict:
+      description: Request conflicts with current stock, state, or an existing record
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+    ValidationError:
+      description: Request is invalid; error.message explains the reason
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ApiError'
+  schemas:
+    ApiError:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              nullable: true
+        requestId:
+          type: string
+    AuthRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 160
+        password:
+          type: string
+          minLength: 8
+          maxLength: 128
+    AuthResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            token:
+              type: string
+            user:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                email:
+                  type: string
+                role:
+                  type: string
+                  enum: [customer, admin]
+    Product:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        stock:
+          type: integer
+        image_url:
+          type: string
+        is_drop:
+          type: boolean
+    CartItemRequest:
+      type: object
+      required: [productId, quantity]
+      properties:
+        productId:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 50
+    CheckoutRequest:
+      type: object
+      required: [shippingAddress]
+      properties:
+        shippingAddress:
+          type: string
+          minLength: 5
+          maxLength: 300
+        couponCode:
+          type: string
+          nullable: true
+          maxLength: 40
+        provider:
+          type: string
+          enum: [maya, sandbox_test]
+          default: maya
+    CheckoutResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            order:
+              type: object
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                status:
+                  type: string
+                  example: pending_payment
+                total_amount:
+                  type: number
+                currency:
+                  type: string
+                  example: PHP
+            checkoutUrl:
+              type: string
+              format: uri
+            idempotentReplay:
+              type: boolean
+    AiDiscoveryRequest:
+      type: object
+      required: [query]
+      properties:
+        query:
+          type: string
+          minLength: 1
+          maxLength: 300
+        maxBudget:
+          type: number
+          minimum: 0
+          nullable: true
+    AdminProductInput:
+      type: object
+      required: [categoryId, name, price, stock]
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 2
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 1000
+        price:
+          type: number
+          minimum: 0
+        stock:
+          type: integer
+          minimum: 0
+        imageUrl:
+          type: string
+        isActive:
+          type: boolean
+        isDrop:
+          type: boolean
+        maxPerOrder:
+          type: integer
+          minimum: 1
+          maximum: 50
+    AdminProductUpdate:
+      type: object
+      properties:
+        categoryId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          minLength: 2
+          maxLength: 150
+        description:
+          type: string
+          maxLength: 1000
+        price:
+          type: number
+          minimum: 0
+        stock:
+          type: integer
+          minimum: 0
+        imageUrl:
+          type: string
+        isActive:
+          type: boolean
+        isDrop:
+          type: boolean
+        maxPerOrder:
+          type: integer
+          minimum: 1
+          maximum: 50
+    StockAdjustment:
+      type: object
+      required: [delta, reason]
+      properties:
+        delta:
+          type: integer
+          description: Positive to add stock, negative to remove stock.
+          example: 5
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 200
+    CouponInput:
+      type: object
+      required: [code, discountType, discountValue]
+      properties:
+        code:
+          type: string
+          minLength: 2
+          maxLength: 40
+        discountType:
+          type: string
+          enum: [percentage, fixed]
+        discountValue:
+          type: number
+          minimum: 0
+          exclusiveMinimum: true
+        minSpend:
+          type: number
+          minimum: 0
+        expiresAt:
+          type: string
+          format: date-time
+          nullable: true
+        maxUses:
+          type: integer
+          minimum: 1
+        isActive:
+          type: boolean
+    OrderStatusUpdate:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [paid, processing, shipped, delivered, cancelled, expired, flagged_mismatch]
+        reason:
+          type: string
+          minLength: 2
+          maxLength: 200
+    MayaWebhookEvent:
+      type: object
+      required: [id, paymentStatus, requestReferenceNumber]
+      properties:
+        id:
+          type: string
+        paymentStatus:
+          type: string
+          enum: [PAYMENT_SUCCESS, PAYMENT_FAILED, PAYMENT_CANCELLED, PAYMENT_EXPIRED]
+        requestReferenceNumber:
+          type: string
+          format: uuid
+        totalAmount:
+          type: object
+          properties:
+            value:
+              type: number
+            currency:
+              type: string
+              example: PHP

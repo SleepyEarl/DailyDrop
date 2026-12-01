@@ -25,6 +25,17 @@ const productImageFiles = {
   'Silicone Straw & Lid Set': 'silicone-straw-lid-set.jpg',
 };
 
+const orderStatusLabels = {
+  pending_payment: 'Pending payment',
+  paid: 'Paid',
+  processing: 'Ready to ship',
+  shipped: 'On delivery',
+  delivered: 'Delivered',
+  cancelled: 'Cancelled',
+  expired: 'Expired',
+  flagged_mismatch: 'Payment needs review',
+};
+
 async function fetchAdminData(token) {
   const [dashRes, ordRes] = await Promise.all([
     apiRequest('/admin/dashboard', { token }),
@@ -115,12 +126,19 @@ export default function AdminPanel({ products, onRefreshCatalog }) {
 
   async function handleStatusChange(orderId, status) {
     try {
+      const reason = status === 'paid'
+        ? 'Admin confirmed payment after checking with the payment provider'
+        : `Admin set order to ${orderStatusLabels[status] || status}`;
       await apiRequest(`/admin/orders/${orderId}/status`, {
         method: 'PATCH',
         token,
-        body: { status, reason: `Admin set status to ${status}` },
+        body: { status, reason },
       });
-      setMessage(`Order updated to ${status}.`);
+      setMessage(
+        status === 'paid'
+          ? 'Payment recorded as paid. Confirm the payment with Maya before shipping.'
+          : `Order marked ${orderStatusLabels[status] || status}.`
+      );
       await loadAdmin();
     } catch (err) {
       setMessage(`${err.code}: ${err.message}`);
@@ -139,11 +157,11 @@ export default function AdminPanel({ products, onRefreshCatalog }) {
       const status = response.data?.status;
 
       if (status === 'paid') {
-        setMessage('Payment verified. Order marked as paid.');
+        setMessage('Maya verified this order’s payment. It is marked paid.');
       } else if (status === 'flagged_mismatch') {
-        setMessage('Payment details do not match. This order needs review.');
+        setMessage('Payment details do not match. Review this order before shipping.');
       } else {
-        setMessage('Maya has not confirmed payment yet. The order remains pending.');
+        setMessage('Maya has not confirmed payment for this order yet.');
       }
 
       await loadAdmin();
@@ -211,10 +229,11 @@ export default function AdminPanel({ products, onRefreshCatalog }) {
                 <div className="dd-order-reference">
                   Order #{String(o.id).slice(0, 8).toUpperCase()}
                 </div>
+                <div className="dd-order-reference">
+                  Customer: {o.customer_email || 'Unknown'}
+                </div>
                 <div className="dd-order-status">
-                  {String(o.status)
-                    .replace(/_/g, ' ')
-                    .replace(/\b\w/g, (letter) => letter.toUpperCase())}
+                  {orderStatusLabels[o.status] || o.status}
                 </div>
                 {o.items?.length > 0 && (
                   <div className="dd-order-products">
@@ -245,19 +264,28 @@ export default function AdminPanel({ products, onRefreshCatalog }) {
                     {reconcilingId === o.id ? 'Checking Maya…' : 'Reconcile'}
                   </button>
                 )}
+                {['pending_payment', 'flagged_mismatch'].includes(o.status) && (
+                  <button
+                    type="button"
+                    disabled={Boolean(reconcilingId)}
+                    onClick={() => handleStatusChange(o.id, 'paid')}
+                  >
+                    Mark as paid
+                  </button>
+                )}
                 {o.status === 'paid' && (
                   <button type="button" onClick={() => handleStatusChange(o.id, 'processing')}>
-                    Process
+                    Ship
                   </button>
                 )}
                 {o.status === 'processing' && (
                   <button type="button" onClick={() => handleStatusChange(o.id, 'shipped')}>
-                    Ship
+                    On delivery
                   </button>
                 )}
                 {o.status === 'shipped' && (
                   <button type="button" onClick={() => handleStatusChange(o.id, 'delivered')}>
-                    Deliver
+                    Delivered
                   </button>
                 )}
               </div>

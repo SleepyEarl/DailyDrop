@@ -1,8 +1,28 @@
 {
+  "id": "dailydrop-local",
   "name": "DailyDrop Local",
+  "_postman_variable_scope": "environment",
   "values": [
     { "key": "baseUrl", "value": "http://localhost:4000/api/v1", "enabled": true },
+    { "key": "customerEmail", "value": "", "enabled": true },
+    { "key": "customerPassword", "value": "Password123!", "enabled": true },
+    { "key": "customerId", "value": "", "enabled": true },
     { "key": "token", "value": "", "enabled": true },
-    { "key": "adminToken", "value": "", "enabled": true }
-  ]
+    { "key": "adminEmail", "value": "", "enabled": true },
+    { "key": "adminPassword", "value": "", "enabled": true },
+    { "key": "adminToken", "value": "", "enabled": true },
+    { "key": "categoryId", "value": "", "enabled": true },
+    { "key": "productId", "value": "", "enabled": true },
+    { "key": "adminCreatedProductId", "value": "", "enabled": true },
+    { "key": "demoProductName", "value": "", "enabled": true },
+    { "key": "postmanCouponCode", "value": "", "enabled": true },
+    { "key": "checkoutKey", "value": "", "enabled": true },
+    { "key": "badCouponKey", "value": "", "enabled": true },
+    { "key": "checkoutUrl", "value": "", "enabled": true },
+    { "key": "orderId", "value": "", "enabled": true },
+    { "key": "mayaWebhookBody", "value": "", "enabled": true },
+    { "key": "mayaWebhookSignature", "value": "", "enabled": true },
+    { "key": "mayaWebhookTimestamp", "value": "", "enabled": true }
+  ],
+  "_postman_exported_using": "Postman/11"
 }

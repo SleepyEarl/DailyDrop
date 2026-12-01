@@ -10,9 +10,17 @@ function formatCurrency(value, currency = 'PHP') {
 }
 
 function formatStatus(status) {
-  return String(status || 'pending')
-    .replace(/_/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
+  const labels = {
+    pending_payment: 'Pending payment',
+    paid: 'Paid',
+    processing: 'Ready to ship',
+    shipped: 'On delivery',
+    delivered: 'Delivered',
+    cancelled: 'Cancelled',
+    expired: 'Expired',
+    flagged_mismatch: 'Payment needs review',
+  };
+  return labels[status] || String(status || 'Pending');
 }
 
 function formatDate(value) {

@@ -7,7 +7,21 @@ async function fetchOrders(token) {
   return res.data || [];
 }
 
-export default function CartCheckoutPanel() {
+function formatOrderStatus(status) {
+  const labels = {
+    pending_payment: "Pending payment",
+    paid: "Paid",
+    processing: "Ready to ship",
+    shipped: "On delivery",
+    delivered: "Delivered",
+    cancelled: "Cancelled",
+    expired: "Expired",
+    flagged_mismatch: "Payment needs review",
+  };
+  return labels[status] || String(status || "Pending");
+}
+
+export default function CartCheckoutPanel({ onViewReceipt }) {
   const { token, user, cart, refreshCart, removeFromCart, addToCart } =
     useStore();
 
@@ -267,9 +281,7 @@ export default function CartCheckoutPanel() {
                     Receipt #{String(ord.id).slice(0, 8).toUpperCase()}
                   </div>
                   <div className="dd-order-status">
-                    {String(ord.status)
-                      .replace(/_/g, " ")
-                      .replace(/\b\w/g, (letter) => letter.toUpperCase())}
+                    {formatOrderStatus(ord.status)}
                   </div>
 
                   {ord.items?.length > 0 && (
@@ -295,15 +307,24 @@ export default function CartCheckoutPanel() {
                   </p>
                 </div>
 
-                {ord.status === "pending_payment" && (
-                  <button
-                    type="button"
-                    className="dd-order-cancel"
-                    onClick={() => handleCancel(ord.id)}
-                  >
-                    Cancel Order
-                  </button>
-                )}
+                  <div className="dd-order-actions">
+                    <button
+                      type="button"
+                      className="ghost"
+                      onClick={() => onViewReceipt(ord.id)}
+                    >
+                      View receipt
+                    </button>
+                    {ord.status === "pending_payment" && (
+                      <button
+                        type="button"
+                        className="dd-order-cancel"
+                        onClick={() => handleCancel(ord.id)}
+                      >
+                        Cancel Order
+                      </button>
+                    )}
+                  </div>
               </div>
             ))}
           </div>
