@@ -25,6 +25,19 @@ describe('DailyDrop API Integration Suite', () => {
     expect(res.body.data.status).toBe('ok');
   });
 
+  it.each([
+    'https://daily-drop-34mdn6shv-sleepyearls-projects.vercel.app',
+    'https://daily-drop-djx4vd4oh-sleepyearls-projects.vercel.app',
+  ])('allows the DailyDrop Vercel preview origin %s', async (origin) => {
+    const res = await request(app)
+      .options('/api/v1/ai/discover')
+      .set('Origin', origin)
+      .set('Access-Control-Request-Method', 'POST');
+
+    expect(res.status).toBe(204);
+    expect(res.headers['access-control-allow-origin']).toBe(origin);
+  });
+
   it('GET /api/v1/products returns seeded products with pagination meta', async () => {
     const res = await request(app).get('/api/v1/products?limit=5');
     expect(res.status).toBe(200);

@@ -37,6 +37,7 @@ const allowedOrigins = [
 ]
   .filter(Boolean)
   .map((url) => url.trim().replace(/\/+$/, '').toLowerCase());
+const vercelPreviewOrigin = /^https:\/\/daily-drop-[a-z0-9]+-sleepyearls-projects\.vercel\.app$/;
 
 app.use(
   cors({
@@ -45,7 +46,11 @@ app.use(
         ? origin.trim().replace(/\/+$/, '').toLowerCase()
         : null;
 
-      if (!normalizedOrigin || allowedOrigins.includes(normalizedOrigin)) {
+      if (
+        !normalizedOrigin ||
+        allowedOrigins.includes(normalizedOrigin) ||
+        vercelPreviewOrigin.test(normalizedOrigin)
+      ) {
         return cb(null, true);
       }
 
