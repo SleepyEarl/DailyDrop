@@ -179,13 +179,42 @@ export default function AdminPanel({ products, onRefreshCatalog }) {
 
       <h3 style={{ marginTop: 16 }}>Orders & Lifecycle</h3>
       {adminOrders.map((o) => (
-        <div key={o.id} style={{ borderTop: '1px solid #ddd', padding: '8px 0', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <span>#{o.id.slice(0, 8)} • {o.status} • ₱{Number(o.total_amount).toFixed(2)}</span>
+        <div className="dd-order-item" key={o.id}>
+          <div className="dd-order-content">
+            <strong className="dd-order-title">
+              {o.items?.length === 1
+                ? o.items[0].product_name
+                : `${o.items?.length || 0} products`}
+            </strong>
+            <div className="dd-order-reference">
+              Order #{String(o.id).slice(0, 8).toUpperCase()}
+            </div>
+            <div className="dd-order-status">
+              {String(o.status)
+                .replace(/_/g, ' ')
+                .replace(/\b\w/g, (letter) => letter.toUpperCase())}
+            </div>
+            {o.items?.length > 0 && (
+              <div className="dd-order-products">
+                {o.items.map((item, index) => (
+                  <div
+                    className="dd-order-product"
+                    key={`${o.id}-${item.product_name}-${index}`}
+                  >
+                    <span>
+                      {item.product_name} × {item.quantity}
+                    </span>
+                    <strong>₱{Number(item.line_total).toFixed(2)}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
+            <p className="dd-cart-item-meta">
+              Total: ₱{Number(o.total_amount).toFixed(2)}
+            </p>
+          </div>
           {o.status === 'pending_payment' && (
-            <>
-              <button onClick={() => handleReconcile(o.id)}>Reconcile</button>
-              <button onClick={() => handleStatusChange(o.id, 'paid')}>Mark Paid</button>
-            </>
+            <button onClick={() => handleReconcile(o.id)}>Reconcile</button>
           )}
           {o.status === 'paid' && (
             <button onClick={() => handleStatusChange(o.id, 'processing')}>Process</button>
